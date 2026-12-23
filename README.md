@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml)
 
-![Writing in a document, dragging a sketch from the canvas onto the page and opening the share dialog](docs/screenshots/demo.gif)
+![Writing in a document, dragging a sketch from the canvas onto the page, editing it there and opening the share dialog](docs/screenshots/demo.gif)
 
 **[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up. The accounts are public, so the examples are restored about once a day.
 
@@ -41,7 +41,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 394 tests, API and web
+npm test         # 395 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try sharing, sign in as two people in different browsers.

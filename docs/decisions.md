@@ -122,11 +122,9 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Reason:** components already used tokens only, so the change is one CSS block, a small hook and a button, and it cannot leak into printed output.
 
 ### 21. Accepted dependency advisories
-`npm audit` reports 7 advisories (2 high, 4 moderate, 1 low):
-- **Development only:** the four moderate ones are the esbuild bundled with `drizzle-kit` (dev server issue), a CLI for generating migrations that is not part of the running app. Accepted.
-- **Shipped** (`npm audit --omit=dev`): `dompurify` (high, used by Mermaid in the browser), `domutils` (high, used by the API's HTML sanitizer: deeply nested input can cost excessive CPU) and `minimatch` (low, used by static file serving). All three have non-breaking fixes that are **not applied yet**; they are pending work, not accepted risk.
+`npm audit` reports 4 moderate advisories, all from the esbuild bundled with `drizzle-kit` (dev server issue). It is a command-line tool for generating migrations and is not part of the running app. Accepted.
+`npm audit --omit=dev`, which covers what is shipped, reports none. Removing the previous canvas library ([decision 24](#24-native-canvas-instead-of-excalidraw)) took the total from 20, one of them critical, to 7; patch updates fixed three more.
 
-Removing the previous canvas library ([decision 24](#24-native-canvas-instead-of-excalidraw)) took the total from 20 advisories, one of them critical, to 7.
 ### 22. Neon for the production database
 - **Context:** the live demo stopped responding once the project became a long-lived portfolio piece. The likely cause is decision 10: Render's free Postgres expires after 30 days.
 - **Decision:** keep the app on Render and move only the database to Neon's free plan, which has no expiry date. `DATABASE_URL` is set in the Render dashboard and never committed.

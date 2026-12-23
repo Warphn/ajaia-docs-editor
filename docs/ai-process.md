@@ -79,7 +79,7 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 
 ## How correctness, UX and reliability were verified
 
-- **Automated:** 149 tests (`npm test`): access rules, sanitizer, importers, full sharing flow over HTTP + SQL, import endpoint limits, autosave behavior. See [testing](./testing.md).
+- **Automated:** `npm test`: access rules, sanitizer, importers, full sharing flow over HTTP + SQL, import endpoint limits, autosave behavior. See [testing](./testing.md).
 - **Database parity:** the same integration suite passed on PGlite and on Postgres 17 (Docker), covering both production and local drivers.
 - **Types and build:** strict TypeScript (`noUncheckedIndexedAccess`) and production builds of both apps on every step.
 - **Real browser:** a scripted Chrome walkthrough as two users (owner shares → recipient sees it under "Shared with me", read-only), reload to confirm formatting persists, mobile viewport check, and no unexpected console errors.
@@ -105,3 +105,10 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 - **Checked before changing:** the agent probed the live demo, found it was not responding, and compared hosting terms in the providers' own docs before recommending the database move.
 - **Lockfile damage caught:** `npm install` removed 411 lines from the lockfile, including Linux-only packages. The change was discarded, only names were edited, and `npm ci` confirmed the result.
 - **A suspected editor bug that was not one:** while recording the demo, typed text landed at the top of the document. Bisecting the recording script showed it only happened when a key was sent in the same instant as the click; a 40 ms gap was enough, even with the CPU slowed six times.
+
+## Native canvas notes
+
+- **Split by risk:** the plan gave the data contract, the canvas and the moves between canvas and document to the stronger model, because a mistake there loses a user's drawing. A cheaper model did the closed tasks: converting old scenes, removing Excalidraw and updating the docs. The first model reviewed that work, and tested the result in a browser.
+- **The hard part was not drawing:** it was one undo and one save spanning two systems that store things separately. The rules were written as plain functions first and checked with random sequences of moves, undos and redos.
+- **Failures were provoked, not assumed:** the browser run blocked each of the two save requests during a move, to see that the drawing survived.
+- **A license checked at the source:** the font file only says "All rights reserved". The publisher's page states the open license, so the font ships with that license text and a credit.

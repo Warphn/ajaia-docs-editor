@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-394 tests (113 API, 281 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+395 tests (113 API, 282 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -30,7 +30,7 @@ Test where the risk is: access control, data integrity and the save loop. UI ren
 | Integration | [`health.test.ts`](../apps/api/test/health.test.ts) | App boots, OpenAPI document is served |
 | Unit (web) | [`document-link.test.ts`](../apps/web/src/editor/drawing/document-link.test.ts) | Moves between canvas and document with a real editor: undo and redo from either side, deletion, pasted copies, save and reopen; 60 random sequences of moves, undos and redos check that no element is lost or duplicated |
 | Unit (web) | [`save-safety.test.ts`](../apps/web/src/drawing/model/save-safety.test.ts) | Which elements the canvas keeps saving and when the document must wait; a duplicate is resolved in favor of the document |
-| Unit (web) | [`canvas-saver.test.ts`](../apps/web/src/canvas/canvas-saver.test.ts) | Debounce, one request at a time, retry after a failure, nothing sent without changes |
+| Unit (web) | [`canvas-saver.test.ts`](../apps/web/src/canvas/canvas-saver.test.ts) | Debounce, one request at a time, retry after a failure, nothing sent without changes, unsaved drawings known until the server confirms |
 | Unit (web) | [`drawing-store.test.ts`](../apps/web/src/drawing/model/drawing-store.test.ts) | Canvas history: one step per gesture, layer order restored, changes made by the document preserved, no second copy on redo |
 | Unit (web) | [`geometry.test.ts`](../apps/web/src/drawing/model/geometry.test.ts) | Hit testing per element type and rotation, bounds, area selection |
 | Unit (web) | [`transform.test.ts`](../apps/web/src/drawing/model/transform.test.ts) | Resizing (proportions, no flipping, minimum for labels), normalizing a drawing to its origin, text wrapping |
@@ -66,6 +66,13 @@ A headless-Chrome walkthrough (Playwright driving the built app) covered: one-cl
 
 Earlier runs also covered the previous canvas; they no longer describe the app and were removed.
 
-<!-- native-canvas browser run: to be filled in -->
+A run for the native canvas used the production build, as owner, editor and viewer:
+
+- **Drawing:** every tool, area selection, group resize, colors, copy and paste, eraser, undo and redo, and drawing in the right place while zoomed.
+- **Canvas and document:** move both ways, draw straight onto the page, edit in place, and undo each from the canvas and from the text.
+- **Failures:** each of the two saves was cut off during a move, then the page was reloaded, and a save conflict was forced with a second user. No drawing was lost or duplicated.
+- **Old scenes:** one stored in the previous format opens converted and is rewritten only on the first edit.
+- **Reading and export:** viewers cannot edit, a 390 px screen shows the drawing scaled down, and PDF and Markdown come out in light colors.
+- **Speed:** 500 shapes dragged at once at 60 frames per second in headless Chrome (p95 frame 16.8 ms).
 
 The same flow was re-run against the live deployment (owner creates and formats a document, shares it as view-only, reload preserves formatting, recipient gets a read-only editor), then the test document was deleted.
