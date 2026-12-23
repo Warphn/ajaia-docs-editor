@@ -140,4 +140,4 @@ A custom TipTap node ([`mermaid-diagram-extension.ts`](../apps/web/src/editor/me
 
 ## Bundle
 
-The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 34 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 284 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text.
+The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 34 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 286 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text.
