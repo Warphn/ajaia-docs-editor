@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { z } from 'zod';
-import { isEmbeddedImage } from '../../lib/sanitize-html.js';
+import { isEmbeddedImage, isFontFamily } from '../../lib/sanitize-html.js';
 import { pagePositionSchema } from '../canvas/canvas.schemas.js';
 import { drawingElementSchema, drawingElementsSchema, MAX_DRAWING_ELEMENTS } from '../canvas/drawing.schemas.js';
 import { MAX_TITLE_LENGTH } from '../documents/document.schemas.js';
@@ -28,11 +28,29 @@ function isValidNode(node: Y.XmlElement): boolean {
   return node.nodeName !== 'image' || isEmbeddedImage(attributes.src);
 }
 
+/** Fonts are the only formatting written to the page as CSS. Links are checked by the editor itself. */
+function removeInvalidFonts(text: Y.XmlText) {
+  let position = 0;
+  for (const { insert, attributes } of text.toDelta() as { insert: unknown; attributes?: Record<string, unknown> }[]) {
+    const length = typeof insert === 'string' ? insert.length : 1;
+    for (const [mark, value] of Object.entries(attributes ?? {})) {
+      const fontFamily = (value as { fontFamily?: unknown } | null)?.fontFamily;
+      if (fontFamily !== undefined && fontFamily !== null && !isFontFamily(fontFamily)) {
+        text.format(position, length, { [mark]: null });
+      }
+    }
+    position += length;
+  }
+}
+
 /** Removes the invalid nodes among these children and everything inside them that is new. */
 function removeInvalidChildren(parent: Y.XmlFragment, isNew: (node: Y.XmlElement) => boolean) {
   const children = parent.toArray();
   for (let index = children.length - 1; index >= 0; index -= 1) {
     const child = children[index];
+    if (child instanceof Y.XmlText) {
+      removeInvalidFonts(child);
+    }
     if (!(child instanceof Y.XmlElement) || !isNew(child)) {
       continue;
     }
@@ -89,6 +107,8 @@ export function guardContent(liveDocument: Y.Doc) {
         removeInvalidEntries(type, keys);
         if (type instanceof Y.XmlElement && !type._item?.deleted && [...keys].some((key) => key !== null) && !isValidNode(type)) {
           removeNode(type);
+        } else if (type instanceof Y.XmlText && !type._item?.deleted) {
+          removeInvalidFonts(type);
         } else if (type instanceof Y.XmlFragment && !type._item?.deleted) {
           removeInvalidChildren(type, isNew);
         }

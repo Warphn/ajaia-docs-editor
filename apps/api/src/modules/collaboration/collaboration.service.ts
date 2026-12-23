@@ -7,6 +7,7 @@ import { canEdit } from '../../lib/access-control.js';
 import { AppError } from '../../lib/errors.js';
 import { loadAccessibleDocument } from '../documents/document-access.js';
 import { guardContent } from './content-guard.js';
+import { isValidTitle, livePartsOf } from './live-document.js';
 import { createLiveDocumentStore } from './live-document-store.js';
 
 /** How long changes wait to be stored together, and the longest they can wait while people keep typing. */
@@ -138,6 +139,12 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
           connection.handleClose({ code, reason } as CloseEvent);
         },
       };
+    },
+    /** Title of a document being edited, which can be newer than the stored one. */
+    liveTitleOf(documentId: string): string | undefined {
+      const liveDocument = hocuspocus.documents.get(documentId);
+      const title = liveDocument && livePartsOf(liveDocument).details.get('title');
+      return isValidTitle(title) ? title.trim() : undefined;
     },
     /** Applies a change of access right away for someone who has the document open. */
     refreshAccess(documentId: string, userId: string) {

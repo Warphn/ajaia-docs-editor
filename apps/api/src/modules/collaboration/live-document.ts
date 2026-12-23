@@ -36,11 +36,18 @@ export interface DocumentSnapshot {
 
 const DEFAULT_PAGE_POSITION = { x: 0, y: 0 };
 
+/** The editor always keeps a paragraph at the end. Added here, or everyone opening the document would add one. */
+function withLastParagraph(document: JSONContent): JSONContent {
+  const blocks = document.content ?? [];
+  return blocks.at(-1)?.type === 'paragraph' ? document : { ...document, content: [...blocks, { type: 'paragraph' }] };
+}
+
 /** First live version of a document that only exists as HTML: new, imported, or saved before live editing. */
 export function createLiveState({ title, contentHtml, canvasScene }: DocumentSnapshot): Uint8Array {
   const liveDocument = new Y.Doc();
   const { content, canvas, details } = livePartsOf(liveDocument);
-  prosemirrorJSONToYXmlFragment(documentSchema, generateJSON(contentHtml, documentExtensions), content);
+  const contentJson = generateJSON(contentHtml, documentExtensions) as JSONContent;
+  prosemirrorJSONToYXmlFragment(documentSchema, withLastParagraph(contentJson), content);
   details.set('title', title);
   if (canvasScene && 'version' in canvasScene) {
     details.set('pagePosition', canvasScene.pagePosition);

@@ -45,6 +45,13 @@ export function isEmbeddedImage(source: unknown): boolean {
   return typeof source === 'string' && EMBEDDED_IMAGE_SOURCE.test(source);
 }
 
+/** Letters, digits, spaces, commas, quotes and hyphens: no url() and no semicolons, so no other CSS fits in. */
+const FONT_FAMILY = /^[\w\s,'"-]+$/;
+
+export function isFontFamily(fontFamily: unknown): boolean {
+  return typeof fontFamily === 'string' && FONT_FAMILY.test(fontFamily);
+}
+
 /**
  * Allowlist that mirrors what the editor can render. Anything else is stripped before storage,
  * because shared documents are rendered in other users' browsers (stored XSS protection).
@@ -71,10 +78,9 @@ const SANITIZE_OPTIONS: sanitize.IOptions = {
   allowedClasses: {
     code: ['language-*'],
   },
-  // Only font names are allowed in styles: letters, digits, spaces, commas, quotes and hyphens
-  // (no url(), no semicolons), so a style attribute cannot load resources or inject other CSS.
+  // Only font names are allowed in styles, so they cannot load resources or change the page.
   allowedStyles: {
-    span: { 'font-family': [/^[\w\s,'"-]+$/] },
+    span: { 'font-family': [FONT_FAMILY] },
   },
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedSchemesByTag: { img: ['data'] },

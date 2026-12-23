@@ -162,6 +162,34 @@ describe('live editing', () => {
     }
   });
 
+  it('keeps one copy when two people move the same shape into the document at once', async () => {
+    await share('editor');
+    const [alice, bob] = await Promise.all([open('alice'), open('bob')]);
+    alice.canvas.set(SHAPE!.id, { element: SHAPE, order: 0 } as never);
+    await waitUntil(() => bob.canvas.has(SHAPE!.id), 'Bob has the shape');
+
+    for (const [client, drawingId] of [[alice, 'by-alice'], [bob, 'by-bob']] as const) {
+      const drawing = new Y.XmlElement('drawing');
+      drawing.setAttribute('drawingId', drawingId);
+      drawing.setAttribute('elements', [SHAPE] as never);
+      client.content.push([drawing]);
+      client.canvas.delete(SHAPE!.id);
+    }
+
+    const copiesIn = (client: LiveClient) => client.text().match(/<drawing/g)?.length;
+    await waitUntil(() => copiesIn(alice) === 2 && copiesIn(bob) === 2, 'both changes are merged');
+    await waitUntil(() => copiesIn(alice) === 1 && copiesIn(bob) === 1, 'one copy is left');
+    expect(alice.text()).toBe(bob.text());
+  });
+
+  it('shows the new title in the list before it is stored', async () => {
+    const alice = await open('alice');
+    alice.details.set('title', 'Brand new title');
+    await alice.whenSaved();
+    const { owned } = (await request('alice', 'GET', '/api/documents')).json();
+    expect(owned.find(({ id }: { id: string }) => id === documentId).title).toBe('Brand new title');
+  });
+
   it('answers a plain HTTP request with 426', async () => {
     expect((await request('alice', 'GET', '/api/collaboration')).statusCode).toBe(426);
   });
@@ -298,6 +326,16 @@ describe('live editing', () => {
       ],
       ['an invalid shape on the canvas', ({ canvas }) => canvas.set('forbidden', { element: { id: 'forbidden' } } as never)],
       ['a shape stored under another id', ({ canvas }) => canvas.set('forbidden', { element: SHAPE, order: 0 } as never)],
+      [
+        'a font that carries other styles',
+        ({ content }) => {
+          const paragraph = new Y.XmlElement('paragraph');
+          const text = new Y.XmlText();
+          paragraph.insert(0, [text]);
+          text.insert(0, 'styled', { textStyle: { fontFamily: 'x; background: url(//forbidden.example)' } });
+          content.push([paragraph]);
+        },
+      ],
       ['an unknown detail', ({ details }) => details.set('legacyCanvas', { elements: ['forbidden'] })],
     ])('removes %s before others receive it', async (_what, attack) => {
       const [alice, bob] = await openTogether();

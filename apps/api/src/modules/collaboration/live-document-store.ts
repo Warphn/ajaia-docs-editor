@@ -6,9 +6,10 @@ import { documents } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
 import { DOCUMENT_NOT_FOUND_MESSAGE } from '../documents/document-access.js';
 import { createLiveState, readLiveDocument } from './live-document.js';
+import { resolveDuplicates } from './resolve-duplicates.js';
 
-/** Changes that came from the database do not need to be stored again. */
-const FROM_DATABASE = { source: 'local' as const, skipStoreHooks: true };
+/** Changes made while loading or storing do not need to be stored again. */
+const FROM_STORE = { source: 'local' as const, skipStoreHooks: true };
 
 const storedStateHash = sql<string | null>`md5(${documents.collabState})`;
 const hashOf = (state: Uint8Array) => createHash('md5').update(state).digest('hex');
@@ -39,7 +40,7 @@ export function createLiveDocumentStore(db: Database) {
         state = createLiveState(stored);
         await transaction.update(documents).set({ collabState: state }).where(eq(documents.id, documentId));
       }
-      Y.applyUpdate(liveDocument, state, FROM_DATABASE);
+      Y.applyUpdate(liveDocument, state, FROM_STORE);
       lastStateHashes.set(liveDocument, hashOf(state));
     });
   }
@@ -61,9 +62,10 @@ export function createLiveDocumentStore(db: Database) {
           .from(documents)
           .where(eq(documents.id, documentId));
         if (other?.collabState) {
-          Y.applyUpdate(liveDocument, other.collabState, FROM_DATABASE);
+          Y.applyUpdate(liveDocument, other.collabState, FROM_STORE);
         }
       }
+      resolveDuplicates(liveDocument, FROM_STORE);
       const state = Y.encodeStateAsUpdate(liveDocument);
       const { title, contentHtml, canvasScene } = readLiveDocument(liveDocument);
       await transaction

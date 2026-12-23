@@ -25,11 +25,32 @@ export interface CreateDocumentInput {
 
 const ownerColumns = { id: users.id, email: users.email, name: users.name };
 
-interface DocumentsServiceOptions {
-  onDeleted: (documentId: string) => void;
+/** What the service needs to know about documents people have open (see the collaboration module). */
+interface LiveDocuments {
+  closeDocument: (documentId: string) => void;
+  liveTitleOf: (documentId: string) => string | undefined;
 }
 
-export function createDocumentsService(db: Database, { onDeleted }: DocumentsServiceOptions) {
+export function createDocumentsService(db: Database, { closeDocument, liveTitleOf }: LiveDocuments) {
+  function toSummary(document: DocumentRecord, owner: PublicUser, access: DocumentAccess): DocumentSummary {
+    return {
+      id: document.id,
+      title: liveTitleOf(document.id) ?? document.title,
+      access,
+      owner,
+      teamId: document.teamId,
+      updatedAt: document.updatedAt.toISOString(),
+    };
+  }
+
+  function toDetail(document: DocumentRecord, owner: PublicUser, access: DocumentAccess): DocumentDetail {
+    return {
+      ...toSummary(document, owner, access),
+      contentHtml: document.contentHtml,
+      createdAt: document.createdAt.toISOString(),
+    };
+  }
+
   async function listForUser(userId: string): Promise<DocumentList> {
     const ownedRows = await db
       .select({ document: documentColumns, owner: ownerColumns })
@@ -96,29 +117,10 @@ export function createDocumentsService(db: Database, { onDeleted }: DocumentsSer
       throw forbidden('Only the owner can delete this document.');
     }
     await db.delete(documents).where(eq(documents.id, documentId));
-    onDeleted(documentId);
+    closeDocument(documentId);
   }
 
   return { listForUser, listForTeam, createDocument, getDocument, deleteDocument };
 }
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;
-
-function toSummary(document: DocumentRecord, owner: PublicUser, access: DocumentAccess): DocumentSummary {
-  return {
-    id: document.id,
-    title: document.title,
-    access,
-    owner,
-    teamId: document.teamId,
-    updatedAt: document.updatedAt.toISOString(),
-  };
-}
-
-function toDetail(document: DocumentRecord, owner: PublicUser, access: DocumentAccess): DocumentDetail {
-  return {
-    ...toSummary(document, owner, access),
-    contentHtml: document.contentHtml,
-    createdAt: document.createdAt.toISOString(),
-  };
-}

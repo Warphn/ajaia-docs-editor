@@ -88,7 +88,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const authService = createAuthService(options.db);
   const collaborationService = createCollaborationService({ db: options.db, storeDelayMs: options.storeDelayMs });
   app.decorate('collaboration', collaborationService);
-  const documentsService = createDocumentsService(options.db, { onDeleted: collaborationService.closeDocument });
+  const documentsService = createDocumentsService(options.db, collaborationService);
   const sharesService = createSharesService(options.db, { onAccessChanged: collaborationService.refreshAccess });
 
   await app.register(authRoutes, { authService, isProduction: options.isProduction });
