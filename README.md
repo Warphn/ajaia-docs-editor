@@ -2,7 +2,7 @@
 
 **Docs, done faster.** A document editor for product and engineering teams, with a whiteboard around the page: write, sketch next to the text, drag the sketch in, and share.
 
-[![CI](https://github.com/Warphn/ajaia-docs-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/Warphn/ajaia-docs-editor/actions/workflows/ci.yml)
+[![CI](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml)
 
 ![Writing in a document, dragging a sketch from the canvas onto the page and opening the share dialog](docs/screenshots/demo.gif)
 
