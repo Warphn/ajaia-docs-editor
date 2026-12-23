@@ -34,8 +34,17 @@ export async function waitUntil(condition: () => boolean | Promise<boolean>, wha
 
 export type LiveClient = ReturnType<typeof openLive>;
 
-/** Opens a document the way a browser tab does, with the given session cookie. */
-export function openLive(url: string, documentId: string, cookie: string | null, liveDocument = new Y.Doc()) {
+/**
+ * Opens a document the way a browser tab does, with the given session cookie. `ignoresClosing` is a
+ * modified browser that does not react when the server ends its access.
+ */
+export function openLive(
+  url: string,
+  documentId: string,
+  cookie: string | null,
+  liveDocument = new Y.Doc(),
+  { ignoresClosing = false } = {},
+) {
   class WebSocketWithCookie extends WebSocket {
     constructor(address: string) {
       super(address, { headers: cookie === null ? {} : { cookie } });
@@ -53,6 +62,12 @@ export function openLive(url: string, documentId: string, cookie: string | null,
     name: documentId,
     document: liveDocument,
     onAuthenticationFailed: ({ reason }) => refusals.push(reason),
+    onAuthenticated: () => provider.awareness?.setLocalState(provider.awareness.getLocalState()),
+    onClose: () => {
+      if (!ignoresClosing && connection.webSocket?.readyState === WebSocket.OPEN) {
+        void provider.authenticate();
+      }
+    },
   });
   provider.attach();
   const { content, canvas, details } = livePartsOf(liveDocument);

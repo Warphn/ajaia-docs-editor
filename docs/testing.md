@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-505 tests (147 API, 358 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+508 tests (150 API, 358 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -20,7 +20,7 @@ Test where the risk is: access control, data integrity and simultaneous edits. U
 | Integration | [`import.test.ts`](../apps/api/test/import.test.ts) | Multipart upload creates an owned document; sanitization of imported HTML; 413, 415, 401 |
 | Unit | [`template-catalog.test.ts`](../apps/api/src/modules/templates/template-catalog.test.ts) | Every template only uses markup the editor supports (unchanged by the sanitizer), ids are unique |
 | Integration | [`templates.test.ts`](../apps/api/test/templates.test.ts) | Listing, creating from a template (title + content), explicit title wins, unknown template → 400 |
-| Integration | [`collaboration.test.ts`](../apps/api/test/collaboration.test.ts) | Real WebSocket clients: two people see each other's changes and both are stored; viewers cannot change anything; access is checked on connecting and again when it changes; another site gets 403; names and colors come from the server; invalid content never reaches the other browser; what another instance stored is merged |
+| Integration | [`collaboration.test.ts`](../apps/api/test/collaboration.test.ts) | Real WebSocket clients: two people see each other's changes and both are stored; viewers cannot change anything; access is checked on connecting and ends at once when removed, even for a browser that ignores it; another site gets 403; names and colors come from the server; invalid content never reaches the other browser; what another instance stored is merged |
 | Unit | [`live-document.test.ts`](../apps/api/src/modules/collaboration/live-document.test.ts) | HTML and canvas become a live document and come back unchanged; the example shared with the web app |
 | Unit | [`resolve-duplicates.test.ts`](../apps/api/src/modules/collaboration/resolve-duplicates.test.ts) | A shape found in two places stays in one; drawings with the same id are told apart |
 | Unit | [`drawing.schemas.test.ts`](../apps/api/src/modules/canvas/drawing.schemas.test.ts) | A scene converted from the old format by the web app is accepted by the API |
@@ -76,7 +76,9 @@ A run for live editing used the production build with Alice, Bob and Carol in se
 - **Rest:** page moved by someone else, a canvas in the oldest format opened in two tabs on Postgres 17, dark mode, a 390 px screen, no cursors in print, and the Vite development server.
 - **Speed:** with 512 shapes, typing, scrolling and receiving someone else's typing stay at 60 frames per second in headless Chrome (p95 frame 16.8 ms).
 
-It found two problems the tests had not: two people could get the same color, and the header left no room for the title on phones.
+The same checks ran on the live site, as three people. There, removing access took 20 s to reach the browser, because of the hosting proxy, which no local run could show.
+
+The local run found two problems the tests had not: two people could get the same color, and the header left no room for the title on phones.
 
 An earlier run for the native canvas used the production build, as owner, editor and viewer:
 

@@ -92,10 +92,18 @@ export function createLiveSession(documentId: string, ownUserId: string) {
     onStatus: ({ status }) => reportOffline(status !== 'connected' && !isPaused),
     onAuthenticated: ({ scope }) => {
       const canEdit = scope === 'read-write';
+      // After a reconnection, others ignore a presence they already saw end unless it is announced anew.
+      provider.awareness?.setLocalState(provider.awareness.getLocalState());
       update({ canEdit, hasLostEditAccess: state.hasLostEditAccess || (state.canEdit && !canEdit) });
     },
     onAuthenticationFailed: ({ reason }) => handleRefusal(reason),
     onSynced: () => void open(),
+    onClose: () => {
+      // Access was changed by the server, which keeps the connection open: ask for the new access.
+      if (connection.webSocket?.readyState === WebSocket.OPEN) {
+        void provider.authenticate();
+      }
+    },
     onUnsyncedChanges: ({ number: unsyncedChanges }) => reportSaving(unsyncedChanges > 0),
     onAwarenessChange: ({ states }) => {
       const people = otherPeople(new Map(states.map((person) => [person.clientId, person])), ownUserId);

@@ -30,6 +30,8 @@ describe('live editing', () => {
     context.app.inject({ method, url: path, headers: { cookie: cookies[user] }, ...(payload && { payload }) });
   const share = (role: 'viewer' | 'editor') =>
     request('alice', 'POST', `/api/documents/${documentId}/shares`, { email: 'bob@example.com', role });
+  const bobId = async () =>
+    (await request('alice', 'GET', `/api/documents/${documentId}/shares`)).json().shares[0].user.id as string;
   const loadStored = async () =>
     (await context.db.select().from(documents).where(eq(documents.id, documentId)))[0]!;
 
@@ -251,6 +253,42 @@ describe('live editing', () => {
       const bobId = (await request('bob', 'GET', '/api/auth/me')).json().user.id as string;
       await request('alice', 'DELETE', `/api/documents/${documentId}/shares/${bobId}`);
       await waitUntil(() => bob.refusals.includes('not-found'), 'Bob is refused');
+    });
+
+    it('applies a change of access without waiting for the connection to close', async () => {
+      await share('editor');
+      const bob = await open('bob');
+      const statuses: string[] = [];
+      bob.connection.on('status', ({ status }: { status: string }) => statuses.push(status));
+      await request('alice', 'DELETE', `/api/documents/${documentId}/shares/${await bobId()}`);
+      await waitUntil(() => bob.refusals.includes('not-found'), 'Bob is refused');
+      expect(statuses).toEqual([]);
+    });
+
+    it('accepts and sends nothing more after access is removed, even to a browser that ignores it', async () => {
+      await share('editor');
+      const alice = await open('alice');
+      const bob = openLive(url, documentId, cookies.bob!, new Y.Doc(), { ignoresClosing: true });
+      clients.push(bob);
+      await bob.whenReady();
+      await request('alice', 'DELETE', `/api/documents/${documentId}/shares/${await bobId()}`);
+
+      bob.addParagraph('Still writing');
+      alice.addParagraph('Private now');
+      await waitUntil(async () => (await loadStored()).contentHtml.includes('Private now'), 'it is stored');
+      expect(alice.text()).not.toContain('Still writing');
+      expect(bob.text()).not.toContain('Private now');
+    });
+
+    it('keeps someone in the presence list when only their role changes', async () => {
+      await share('viewer');
+      const [alice, bob] = await Promise.all([open('alice'), open('bob')]);
+      bob.provider.setAwarenessField('cursor', null);
+      const isBobListed = () => alice.provider.awareness!.getStates().get(bob.liveDocument.clientID)?.user !== undefined;
+      await waitUntil(isBobListed, 'Alice sees Bob');
+      await share('editor');
+      await waitUntil(() => bob.provider.authorizedScope === 'read-write', 'Bob can edit');
+      await waitUntil(isBobListed, 'Alice still sees Bob');
     });
 
     it('disconnects everyone when the document is deleted', async () => {

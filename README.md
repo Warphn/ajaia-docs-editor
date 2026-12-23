@@ -45,7 +45,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 505 tests, API and web
+npm test         # 508 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try live editing, sign in as two people in different browsers and open a document shared between them, such as **Welcome to Dofa** (Alice and Bob).

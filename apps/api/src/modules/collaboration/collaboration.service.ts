@@ -142,9 +142,23 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
     },
   });
 
-  function reconnect(shouldReconnect: (visitor: Visitor) => boolean) {
-    [...visitors].filter(shouldReconnect).forEach(({ socket }) => socket.close(RECONNECT.code, RECONNECT.reason));
+  /**
+   * Ends someone's access to the document at once, without closing the socket: a proxy can take many
+   * seconds to pass that on, and messages would still be accepted meanwhile. The browser is told in an
+   * ordinary message and asks for access again, which is checked from scratch.
+   */
+  function endAccess(visitor: Visitor) {
+    const connections = hocuspocus.documents.get(visitor.documentId ?? '')?.getConnections() ?? [];
+    const connection = connections.find(({ context }) => (context as ConnectionContext).visitor === visitor);
+    if (connection) {
+      connection.close(RECONNECT);
+    } else {
+      visitor.socket.close(RECONNECT.code, RECONNECT.reason); // Still opening the document.
+    }
   }
+
+  const reconnect = (shouldReconnect: (visitor: Visitor) => boolean) =>
+    [...visitors].filter(shouldReconnect).forEach(endAccess);
 
   return {
     /** Connects a browser tab. `userId` is null when it has no valid session. */

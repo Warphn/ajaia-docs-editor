@@ -46,7 +46,7 @@ flowchart LR
 4. Everyone else with the document open receives the update, and their editor and canvas change in place.
 5. The server stores the document 2 s after the last change, and at least every 10 s while people keep typing: the Yjs state, plus title, HTML and canvas as readable copies for lists and exports.
 
-Creating, importing, sharing and deleting are ordinary HTTP requests. The ones that change access also disconnect whoever is affected; their browser reconnects and gets the new access.
+Creating, importing, sharing and deleting are ordinary HTTP requests. The ones that change access also end the live access of whoever is affected; their browser asks again and gets the new one.
 
 ## Module map
 

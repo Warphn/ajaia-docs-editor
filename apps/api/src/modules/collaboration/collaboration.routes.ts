@@ -70,7 +70,12 @@ export const collaborationRoutes: FastifyPluginAsyncZod<CollaborationRoutesOptio
         Math.min(session?.exp ? session.exp * 1000 - Date.now() : MAX_TIMER_MS, MAX_TIMER_MS),
       );
 
-      socket.on('message', (data: Buffer) => connection.receive(new Uint8Array(data)));
+      socket.on('message', (data: Buffer) => {
+        // A socket being closed by the server still delivers messages for a while.
+        if (socket.readyState === socket.OPEN) {
+          connection.receive(new Uint8Array(data));
+        }
+      });
       socket.on('pong', connection.confirmPresence);
       socket.on('error', (error) => request.log.warn(error, 'Live connection failed'));
       socket.on('close', (code, reason) => {
