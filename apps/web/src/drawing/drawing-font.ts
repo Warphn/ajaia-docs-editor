@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 let isFontReady = false;
 const listeners = new Set<() => void>();
 
+let fontLoading: Promise<void> | null = null;
+
 async function loadFont() {
   try {
     await document.fonts.load('20px Excalifont');
@@ -13,9 +15,15 @@ async function loadFont() {
   listeners.forEach((notify) => notify());
 }
 
+/** Resolves when texts can be measured with the drawing font. */
+export function whenDrawingFontIsReady(): Promise<void> {
+  fontLoading ??= loadFont();
+  return fontLoading;
+}
+
 function subscribe(listener: () => void) {
   if (listeners.size === 0 && !isFontReady && typeof document !== 'undefined' && 'fonts' in document) {
-    void loadFont();
+    void whenDrawingFontIsReady();
   }
   listeners.add(listener);
   return () => void listeners.delete(listener);

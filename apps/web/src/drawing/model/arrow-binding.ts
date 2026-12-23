@@ -10,19 +10,36 @@ export function canHoldArrows(element: DrawingElement): boolean {
   return !isLine(element) && element.type !== 'pencil';
 }
 
-/** Topmost element an arrow end dropped at this point attaches to. */
-export function bindingTargetAt(
-  elements: readonly DrawingElement[],
-  point: Point,
-  tolerance: number,
-): DrawingElement | null {
+/** Whether an arrow end dropped at this point would attach to the element. */
+export function isBindingPoint(element: DrawingElement, point: Point, tolerance: number): boolean {
   return (
-    elements.findLast(
-      (element) =>
-        canHoldArrows(element) &&
-        (containsPoint(elementBounds(element), point) || touchesElement(element, point, tolerance)),
-    ) ?? null
+    canHoldArrows(element) &&
+    (containsPoint(elementBounds(element), point) || touchesElement(element, point, tolerance))
   );
+}
+
+/**
+ * Topmost element each end of a line attaches to. An element under both ends is a frame around the
+ * line, not something it points to: attaching would throw the end out to the frame's border.
+ */
+export function bindingTargetsOf(
+  elements: readonly DrawingElement[],
+  { start, end }: { start: Point; end: Point },
+  tolerance: number,
+): Pick<LineElement, 'startId' | 'endId'> {
+  let startId: string | null = null;
+  let endId: string | null = null;
+  // From back to front, so the topmost one stays.
+  for (const element of elements) {
+    const isUnderStart = isBindingPoint(element, start, tolerance);
+    const isUnderEnd = isBindingPoint(element, end, tolerance);
+    if (isUnderStart && !isUnderEnd) {
+      startId = element.id;
+    } else if (isUnderEnd && !isUnderStart) {
+      endId = element.id;
+    }
+  }
+  return { startId, endId };
 }
 
 /** Where the line from the element's center towards `target` leaves the element, plus the gap. */

@@ -8,6 +8,13 @@ export interface GestureHandlers {
   onCancel?: () => void;
 }
 
+const activeGestures = new Set<() => void>();
+
+/** Abandons whatever the pointers are doing, for example when a second finger turns it into a pinch. */
+export function cancelActiveGestures() {
+  [...activeGestures].forEach((cancel) => cancel());
+}
+
 /**
  * Follows a pointer from press to release. Listens on the window, so the gesture goes on over the page,
  * the toolbar or outside the browser window.
@@ -41,11 +48,13 @@ export function trackPointer(pointerId: number, handlers: GestureHandlers): () =
     }
   };
   function stop() {
+    activeGestures.delete(cancel);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onEnd);
     window.removeEventListener('pointercancel', onPointerCancel);
     window.removeEventListener('keydown', onKeyDown, true);
   }
+  activeGestures.add(cancel);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onEnd);
   window.addEventListener('pointercancel', onPointerCancel);

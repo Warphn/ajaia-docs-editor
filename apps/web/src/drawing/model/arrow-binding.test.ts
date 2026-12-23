@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BINDING_GAP, bindingTargetAt, outlinePointTowards, updateAttachedLines } from './arrow-binding';
+import { BINDING_GAP, bindingTargetsOf, outlinePointTowards, updateAttachedLines } from './arrow-binding';
 import { line, shape } from './test-elements';
 import type { LineElement } from './types';
 
@@ -43,7 +43,21 @@ describe('outlinePointTowards', () => {
   });
 });
 
-it('attaches to shapes but never to other lines', () => {
-  expect(bindingTargetAt([left, connector], { x: 50, y: 50 }, 4)?.id).toBe('left');
-  expect(bindingTargetAt([connector], { x: 50, y: 30 }, 4)).toBeNull();
+describe('bindingTargetsOf', () => {
+  const frame = shape('frame', { x: -50, y: -50, width: 600, height: 300 });
+
+  it('attaches to shapes but never to other lines', () => {
+    const ends = bindingTargetsOf([left, connector], { start: { x: 50, y: 50 }, end: { x: 200, y: 50 } }, 4);
+    expect(ends).toEqual({ startId: 'left', endId: null });
+  });
+
+  it('leaves a line drawn inside a shape alone', () => {
+    const ends = bindingTargetsOf([frame], { start: { x: 0, y: 0 }, end: { x: 200, y: 0 } }, 4);
+    expect(ends).toEqual({ startId: null, endId: null });
+  });
+
+  it('connects shapes inside a frame, even when the frame is on top of them', () => {
+    const ends = bindingTargetsOf([left, right, frame], { start: { x: 50, y: 50 }, end: { x: 350, y: 50 } }, 4);
+    expect(ends).toEqual({ startId: 'left', endId: 'right' });
+  });
 });

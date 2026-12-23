@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { copyElements, pasteElements } from './drawing-clipboard';
 import { toolForKey, type DrawingTools } from './drawing-tools';
-import { attachLine, bindingTargetAt, updateAttachedLines } from './model/arrow-binding';
+import { attachLine, bindingTargetsOf, isBindingPoint, updateAttachedLines } from './model/arrow-binding';
 import { constrainToAngle, constrainToSquare } from './model/constrain';
 import { createLine, createPencil, createShape, createText, duplicateElements, restyleElements } from './model/create-element';
 import { boundsBetween, combinedBounds, elementAtPoint, elementsInArea } from './model/geometry';
@@ -109,6 +109,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
   const [editedText, setEditedText] = useState<{ element: EditableElement; isNew: boolean } | null>(null);
   const dragLayerRef = useRef<SVGSVGElement>(null);
   const dragOffsetRef = useRef<Point>({ x: 0, y: 0 });
+  const lastPressedAtRef = useRef<Point | null>(null);
   const stopGestureRef = useRef<(() => void) | null>(null);
 
   const selectedElements = useMemo(
@@ -299,26 +300,33 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     });
   }
 
-  /** Line from `start` to the pointer, attached to the shapes under its ends. */
-  function lineBetween(line: LineElement, points: readonly Point[], movedEnd: LineEnd): LineElement {
+  function attachToElements(line: LineElement): LineElement {
+    return attachLine(line, new Map(optionsRef.current.getElements().map((element) => [element.id, element])));
+  }
+
+  /** The line with one end moved. The other stays attached, unless both are now on the same shape. */
+  function moveLineEnd(line: LineElement, points: readonly Point[], movedEnd: LineEnd): LineElement {
     const currentElements = optionsRef.current.getElements();
-    const movedPoint = movedEnd === 'start' ? points[0]! : points.at(-1)!;
-    const target = bindingTargetAt(currentElements, movedPoint, hitTolerance());
+    const [movedPoint, oppositePoint] = movedEnd === 'start' ? [points[0]!, points.at(-1)!] : [points.at(-1)!, points[0]!];
     const oppositeId = movedEnd === 'start' ? line.endId : line.startId;
-    // Both ends on the same shape would collapse the line into its center.
-    const targetId = target && target.id !== oppositeId ? target.id : null;
-    const moved = withAbsolutePoints(line, points);
-    const attached = movedEnd === 'start' ? { ...moved, startId: targetId } : { ...moved, endId: targetId };
-    return attachLine(attached, new Map(currentElements.map((element) => [element.id, element])));
+    const opposite = currentElements.find(({ id }) => id === oppositeId);
+    const isInsideOpposite = opposite !== undefined && isBindingPoint(opposite, movedPoint, hitTolerance());
+    const keptId = isInsideOpposite ? null : oppositeId;
+    const otherElements = currentElements.filter(({ id }) => id !== oppositeId);
+    const ends = { start: movedPoint, end: oppositePoint };
+    const { startId: movedId } = bindingTargetsOf(otherElements, ends, hitTolerance());
+    const [startId, endId] = movedEnd === 'start' ? [movedId, keptId] : [keptId, movedId];
+    return attachToElements({ ...withAbsolutePoints(line, points), startId, endId });
   }
 
   function startLine(event: React.PointerEvent, type: LineElement['type']) {
     const start = toPoint(event);
-    const startTarget = bindingTargetAt(optionsRef.current.getElements(), start, hitTolerance());
-    const line = { ...createLine(type, start, start, tools.getState().style), startId: startTarget?.id ?? null };
+    const line = createLine(type, start, start, tools.getState().style);
     const lineUntil = (moveEvent: PointerEvent): LineElement => {
       const point = toPoint(moveEvent);
-      return lineBetween(line, [start, moveEvent.shiftKey ? constrainToAngle(start, point) : point], 'end');
+      const end = moveEvent.shiftKey ? constrainToAngle(start, point) : point;
+      const targets = bindingTargetsOf(optionsRef.current.getElements(), { start, end }, hitTolerance());
+      return attachToElements({ ...withAbsolutePoints(line, [start, end]), ...targets });
     };
     track(event.pointerId, {
       onMove: (moveEvent) => {
@@ -434,6 +442,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     if (event.button !== 0 || !optionsRef.current.canEdit) {
       return;
     }
+    lastPressedAtRef.current = toPoint(event);
     const { tool } = tools.getState();
     switch (tool) {
       case 'select':
@@ -497,7 +506,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     const movedLine = (moveEvent: PointerEvent) => {
       const points = [...originalPoints];
       points[movedEnd === 'start' ? 0 : points.length - 1] = toPoint(moveEvent);
-      return lineBetween(line, points, movedEnd);
+      return moveLineEnd(line, points, movedEnd);
     };
     const replaceLine = (nextLine: LineElement) =>
       optionsRef.current.getElements().map((element) => (element.id === line.id ? nextLine : element));
@@ -548,13 +557,13 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
         if (selectedElements.length === 0) {
           return false;
         }
-        copyElements(selectedElements);
+        copyElements(selectedElements, surfaceId);
         if (key === 'x') {
           deleteSelection();
         }
         return true;
       case 'v':
-        insertCopies(pasteElements());
+        insertCopies(pasteElements(surfaceId, lastPressedAtRef.current));
         return true;
       case 'd':
         insertCopies(translateElements(duplicateElements(selectedElements), 16, 16));

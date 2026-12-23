@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { themeColor } from './model/palette';
-import { DRAWING_FONT_FAMILY, labelMaxWidth, LINE_HEIGHT_RATIO, measureTextBlock, wrapText } from './model/text-layout';
+import { DRAWING_FONT_FAMILY, labelMaxWidth, LINE_HEIGHT_RATIO, MAX_TEXT_LENGTH, measureTextBlock, wrapText } from './model/text-layout';
 import type { ShapeElement, TextElement } from './model/types';
 
 /** Room for the caret and for the character being typed. */
@@ -37,9 +37,22 @@ export function DrawingTextEditor({ element, onFinish }: DrawingTextEditorProps)
   // The surface can close while typing (another block opened, the document left): keep the text.
   const finishRef = useRef(finish);
   finishRef.current = finish;
+  const isMountedRef = useRef(false);
   useEffect(() => {
-    isFinishedRef.current = false;
-    return () => finishRef.current();
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      // In development, StrictMode runs this cleanup right after mounting and then mounts again.
+      queueMicrotask(() => !isMountedRef.current && finishRef.current());
+    };
+  }, []);
+
+  // Going back with the keyboard or a swipe leaves the page without taking the focus from the text box.
+  // Capturing runs this before the router removes the surface the text belongs to.
+  useEffect(() => {
+    const finishBeforeLeaving = () => finishRef.current();
+    window.addEventListener('popstate', finishBeforeLeaving, { capture: true });
+    return () => window.removeEventListener('popstate', finishBeforeLeaving, { capture: true });
   }, []);
 
   const lineHeight = element.fontSize * LINE_HEIGHT_RATIO;
@@ -60,6 +73,7 @@ export function DrawingTextEditor({ element, onFinish }: DrawingTextEditorProps)
       ref={textAreaRef}
       aria-label={isLabel ? 'Shape label' : 'Drawing text'}
       value={content}
+      maxLength={MAX_TEXT_LENGTH}
       onChange={(event) => setContent(event.target.value)}
       onBlur={finish}
       onPointerDown={(event) => event.stopPropagation()}
