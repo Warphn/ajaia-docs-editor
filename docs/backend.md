@@ -46,7 +46,7 @@ All routes except login/logout/demo/health require the session cookie.
 | POST | `/api/documents/:id/shares` | owner | Share by email with `viewer`/`editor` (upsert) |
 | DELETE | `/api/documents/:id/shares/:userId` | owner | Revoke |
 | GET | `/api/documents/:id/canvas` | any access | Canvas around the page (`null` until used), possibly in the old format |
-| PUT | `/api/documents/:id/canvas` | owner, editor | Replace the scene, format `version: 2` only (last write wins, ≤ 5 MB) |
+| PUT | `/api/documents/:id/canvas` | owner, editor | Replace the scene, format `version: 2` only (≤ 5 MB). `baseRevision` must match the stored scene, otherwise 409 |
 | GET | `/api/templates` | signed in | Template catalog (id, name, description, audience) |
 | GET | `/api/teams` | signed in | Teams I belong to, with members |
 | POST | `/api/teams` | signed in | Create a team (creator becomes its first member) |

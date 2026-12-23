@@ -55,7 +55,7 @@ The canvas is saved by its own request. When a drawing moves between canvas and 
 | HTTP contracts | `apps/api/src/modules/*/…routes.ts` | Zod schemas → validation + OpenAPI |
 | Content safety | `apps/api/src/lib/sanitize-html.ts` | Allowlist mirrors the editor's features |
 | Drawing engine | `apps/web/src/drawing/` | SVG rendering and input handling, shared by canvas and document |
-| Canvas around the page | `apps/web/src/canvas/`, `apps/api/src/modules/canvas/` | Own endpoint and autosave; last write wins |
+| Canvas around the page | `apps/web/src/canvas/`, `apps/api/src/modules/canvas/` | Own endpoint and autosave, with its own check for concurrent edits |
 | Drawings in the document | `apps/web/src/editor/drawing/` | TipTap block, moves to and from the canvas |
 | Drawing contract | `apps/api/src/modules/canvas/drawing.schemas.ts` | Validates canvas scenes and drawing blocks |
 | File import | `apps/api/src/modules/imports/` | marked (.md), mammoth (.docx), escaped text |
@@ -68,5 +68,5 @@ Details: [backend](./backend.md) · [frontend](./frontend.md) · [database](./da
 
 - **Last-writer protection, not merging.** Two editors typing at the same time do not see each other's changes live; the second save gets a 409 and must reload. Real-time merging (Yjs/CRDT + WebSockets) is the main "next step".
 - **Render free tier sleeps** after ~15 minutes idle; the first request can take about a minute. Neon also suspends an idle database and resumes it on the next query. The UI shows a retry message if the server does not answer.
-- The canvas is last-write-wins, and phones show drawings read-only.
+- The canvas follows the same rule (409 and reload), and phones show drawings read-only.
 - Imported `.docx` files lose images and table layout (text is kept).

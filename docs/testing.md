@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-395 tests (113 API, 282 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+427 tests (119 API, 308 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -20,7 +20,7 @@ Test where the risk is: access control, data integrity and the save loop. UI ren
 | Integration | [`import.test.ts`](../apps/api/test/import.test.ts) | Multipart upload creates an owned document; sanitization of imported HTML; 413, 415, 401 |
 | Unit | [`template-catalog.test.ts`](../apps/api/src/modules/templates/template-catalog.test.ts) | Every template only uses markup the editor supports (unchanged by the sanitizer), ids are unique |
 | Integration | [`templates.test.ts`](../apps/api/test/templates.test.ts) | Listing, creating from a template (title + content), explicit title wins, unknown template → 400 |
-| Integration | [`canvas.test.ts`](../apps/api/test/canvas.test.ts) | Canvas load/save, viewer read-only (403), no access (404), invalid scene and non-embedded pictures (400), old format still returned but no longer accepted, size limit (413), canvas never included in the document payload |
+| Integration | [`canvas.test.ts`](../apps/api/test/canvas.test.ts) | Canvas load/save, viewer read-only (403), no access (404), a save based on an outdated scene (409), invalid scene and non-embedded pictures (400), old format still returned but no longer accepted, size limit (413), canvas never included in the document payload |
 | Unit | [`drawing.schemas.test.ts`](../apps/api/src/modules/canvas/drawing.schemas.test.ts) | A scene converted from the old format by the web app is accepted by the API |
 | Integration | [`teams.test.ts`](../apps/api/test/teams.test.ts) | Seeded demo teams, create (name trimmed, empty → 400), add member by email (duplicate → 400, unknown email → 404, non-member → 404), create a document in a team (non-member → 404), members list and edit team documents without a share, non-members get 404 |
 | Unit | [`demo-content.test.ts`](../apps/api/src/db/demo-content.test.ts) | Seeded documents survive the sanitizer unchanged; the seeded sketch is a valid canvas scene |
@@ -30,6 +30,9 @@ Test where the risk is: access control, data integrity and the save loop. UI ren
 | Integration | [`health.test.ts`](../apps/api/test/health.test.ts) | App boots, OpenAPI document is served |
 | Unit (web) | [`document-link.test.ts`](../apps/web/src/editor/drawing/document-link.test.ts) | Moves between canvas and document with a real editor: undo and redo from either side, deletion, pasted copies, save and reopen; 60 random sequences of moves, undos and redos check that no element is lost or duplicated |
 | Unit (web) | [`save-safety.test.ts`](../apps/web/src/drawing/model/save-safety.test.ts) | Which elements the canvas keeps saving and when the document must wait; a duplicate is resolved in favor of the document |
+| Unit (web) | [`canvas-session.test.ts`](../apps/web/src/canvas/canvas-session.test.ts) | Revision sent with each save, stop on 409, copies kept and cleaned while a drawing changes place, undo in the text with the canvas hidden |
+| Component (web) | [`DrawingTextEditor.test.tsx`](../apps/web/src/drawing/DrawingTextEditor.test.tsx) | The text box opens under StrictMode, keeps the text when removed or when the browser goes back, limits its length |
+| Unit (web) | [`drawing-clipboard.test.ts`](../apps/web/src/drawing/drawing-clipboard.test.ts) | Where copies land on the same surface and on another one |
 | Unit (web) | [`canvas-saver.test.ts`](../apps/web/src/canvas/canvas-saver.test.ts) | Debounce, one request at a time, retry after a failure, nothing sent without changes, unsaved drawings known until the server confirms |
 | Unit (web) | [`drawing-store.test.ts`](../apps/web/src/drawing/model/drawing-store.test.ts) | Canvas history: one step per gesture, layer order restored, changes made by the document preserved, no second copy on redo |
 | Unit (web) | [`geometry.test.ts`](../apps/web/src/drawing/model/geometry.test.ts) | Hit testing per element type and rotation, bounds, area selection |
@@ -70,8 +73,9 @@ A run for the native canvas used the production build, as owner, editor and view
 
 - **Drawing:** every tool, area selection, group resize, colors, copy and paste, eraser, undo and redo, and drawing in the right place while zoomed.
 - **Canvas and document:** move both ways, draw straight onto the page, edit in place, and undo each from the canvas and from the text.
-- **Failures:** each of the two saves was cut off during a move, then the page was reloaded, and a save conflict was forced with a second user. No drawing was lost or duplicated.
+- **Failures:** each of the two saves was cut off during a move, then the page was reloaded, and save conflicts were forced with a second user, on the text and on the drawings. No drawing was lost or duplicated.
 - **Old scenes:** one stored in the previous format opens converted and is rewritten only on the first edit.
+- **Touch and window size:** pinch to zoom with a drawing tool active, and undo after the window was narrowed and widened again.
 - **Reading and export:** viewers cannot edit, a 390 px screen shows the drawing scaled down, and PDF and Markdown come out in light colors.
 - **Speed:** 500 shapes dragged at once at 60 frames per second in headless Chrome (p95 frame 16.8 ms).
 

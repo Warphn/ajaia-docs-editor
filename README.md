@@ -41,7 +41,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 395 tests, API and web
+npm test         # 427 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try sharing, sign in as two people in different browsers.
@@ -70,7 +70,7 @@ Migrations and demo data are applied on startup. On a public demo, set `DEMO_RES
 
 - **No live co-editing yet.** Conflicts are detected, not merged. This is the next step, using Yjs over WebSockets.
 - No sign-up, comments or version history. Teams have no roles or member removal.
-- Canvas edits are last-write-wins. Phones show drawings read-only.
+- Drawings are not merged: when two people change the same canvas, the second is asked to reload. Phones show drawings read-only.
 - The canvas has no shape library, grouping, rotation or image pasting.
 
 ## Documentation

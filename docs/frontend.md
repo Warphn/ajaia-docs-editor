@@ -88,7 +88,7 @@ The tools are always in the top toolbar. While a drawing tool is active or a sha
 | `D` | Diamond | `T` | Text |
 | `O` | Ellipse | `E` | Eraser |
 
-Space or the middle button pans, scroll pans, `Ctrl/Cmd` + scroll zooms. `Shift` keeps proportions and snaps lines to 15° steps. `Enter` edits a selected shape's text. Shortcuts apply only while the canvas or a drawing has the focus, so typing in the page never draws.
+Space or the middle button pans, scroll pans, `Ctrl/Cmd` + scroll zooms, and two fingers do both on a touch screen. `Shift` keeps proportions and snaps lines to 15° steps. `Enter` edits a selected shape's text. Shortcuts apply only while the canvas or a drawing has the focus, so typing in the page never draws.
 
 ### Page and view
 
@@ -114,11 +114,15 @@ Space or the middle button pans, scroll pans, `Ctrl/Cmd` + scroll zooms. `Shift`
 - The canvas keeps saving an element that left until the document holding it is saved.
 - The document waits for the canvas before saving without an element that moved there.
 - The canvas never waits, so the two cannot deadlock. The worst case is a duplicate, resolved on load in favor of the document.
+- A canvas save based on drawings someone else has changed is refused (409). Saving stops and the page asks to reload, like the document does.
+- A drawing found in both places on load stays saved on the canvas until this session saves the document, because the loaded document may be the older of the two.
+
+These rules live in [`canvas-session.ts`](../apps/web/src/canvas/canvas-session.ts), which lasts as long as the editor: narrowing the window hides the canvas, but undoing in the text can still return a drawing to it.
 
 ### Persistence, export and old scenes
 
 - The canvas autosaves 1 s after the last change, one request at a time ([`canvas-saver.ts`](../apps/web/src/canvas/canvas-saver.ts)). A failure shows **Drawings not saved**.
-- Scenes saved by the previous canvas are [converted](../apps/web/src/drawing/legacy/convert-legacy-scene.ts) when the document opens and stored in the new format on the first edit. Pictures of drawings included earlier stay pictures.
+- Scenes saved by the previous canvas are [converted](../apps/web/src/drawing/legacy/convert-legacy-scene.ts) when the document opens and stored in the new format on the first edit. Colors become solid, so see-through shapes are placed behind what they covered; cropped and flipped pictures are wrapped in an SVG that shows them as before. Pictures of drawings included earlier stay pictures.
 - **Export PDF:** `window.print()` with a print stylesheet that hides the app chrome and the canvas around the page; the document title becomes the PDF file name.
 - **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` (so unsaved edits are included) with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. In the canvas layout it is a button next to **Export PDF**; on small screens both formats sit behind one **Export** menu ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
 
