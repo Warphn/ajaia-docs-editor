@@ -2,8 +2,9 @@
 # The database is external (Neon free plan), because Render's free Postgres expires after 30 days.
 services:
   - type: web
-    # Render matches services by name: keep it, or the live service stops being managed by this file.
-    name: ajaia-docs
+    name: dofa-docs
+    # Same area as the Neon database (AWS us-east-1), which keeps queries fast.
+    region: virginia
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build

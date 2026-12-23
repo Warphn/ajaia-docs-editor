@@ -8,7 +8,7 @@ Guidance for Claude when working in this repository.
 
 Optimize for **real-world execution, not perfection**: ship a working, well-scoped change first, then improve. When something is ambiguous, pick a reasonable assumption and record it in the docs.
 
-Deployment: Render (app, service name `ajaia-docs`, do not rename) and Neon (database). A push to `main` deploys.
+Deployment: Render (app, service `dofa-docs`) and Neon (database). A push to `main` deploys.
 
 ## Language
 

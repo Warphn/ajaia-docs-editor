@@ -6,7 +6,7 @@
 
 ![Writing in a document, dragging a sketch from the canvas onto the page and opening the share dialog](docs/screenshots/demo.gif)
 
-**[Open the live demo](https://ajaia-docs-hz3d.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up.
+**[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up.
 
 ## What it does
 
@@ -52,7 +52,7 @@ To run the production build on a single port: `npm run build && npm start`, then
 The backend API is documented with **Swagger / OpenAPI**:
 
 - **Local:** http://localhost:3000/api/docs
-- **Live:** https://ajaia-docs-hz3d.onrender.com/api/docs
+- **Live:** https://dofa-docs.onrender.com/api/docs
 
 Run `POST /api/auth/login` there first; the browser keeps the session cookie for the other endpoints.
 
