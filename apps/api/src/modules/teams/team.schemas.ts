@@ -18,7 +18,7 @@ export const createTeamBodySchema = z.object({
 });
 
 export const addTeamMemberBodySchema = z.object({
-  email: z.email().describe('Email of the user to add, e.g. bob@ajaia.dev'),
+  email: z.email().describe('Email of the user to add, e.g. bob@example.com'),
 });
 
 export type Team = z.infer<typeof teamSchema>;

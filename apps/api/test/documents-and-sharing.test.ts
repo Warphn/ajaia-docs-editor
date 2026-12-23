@@ -32,9 +32,9 @@ describe('documents and sharing', () => {
 
   beforeAll(async () => {
     context = await createTestApp();
-    aliceCookie = await signIn('alice@ajaia.dev');
-    bobCookie = await signIn('bob@ajaia.dev');
-    carolCookie = await signIn('carol@ajaia.dev');
+    aliceCookie = await signIn('alice@example.com');
+    bobCookie = await signIn('bob@example.com');
+    carolCookie = await signIn('carol@example.com');
   });
 
   afterAll(async () => {
@@ -46,7 +46,7 @@ describe('documents and sharing', () => {
       const response = await context.app.inject({
         method: 'POST',
         url: '/api/auth/login',
-        payload: { email: 'alice@ajaia.dev', password: 'wrong-password' },
+        payload: { email: 'alice@example.com', password: 'wrong-password' },
       });
 
       expect(response.statusCode).toBe(401);
@@ -62,7 +62,7 @@ describe('documents and sharing', () => {
     it('returns the signed-in user from /api/auth/me', async () => {
       const response = await request(aliceCookie, 'GET', '/api/auth/me');
 
-      expect(response.json().user).toMatchObject({ email: 'alice@ajaia.dev', name: 'Alice Martins' });
+      expect(response.json().user).toMatchObject({ email: 'alice@example.com', name: 'Alice Martins' });
     });
   });
 
@@ -127,14 +127,14 @@ describe('documents and sharing', () => {
 
     it('lets the owner share with a viewer, who sees it under "shared with me"', async () => {
       const shareResponse = await request(aliceCookie, 'POST', `/api/documents/${documentId}/shares`, {
-        email: 'bob@ajaia.dev',
+        email: 'bob@example.com',
         role: 'viewer',
       });
       expect(shareResponse.statusCode).toBe(200);
 
       const list = (await request(bobCookie, 'GET', '/api/documents')).json();
       const sharedDocument = list.sharedWithMe.find((document: { id: string }) => document.id === documentId);
-      expect(sharedDocument).toMatchObject({ access: 'viewer', owner: { email: 'alice@ajaia.dev' } });
+      expect(sharedDocument).toMatchObject({ access: 'viewer', owner: { email: 'alice@example.com' } });
       expect(list.owned.some((document: { id: string }) => document.id === documentId)).toBe(false);
     });
 
@@ -152,7 +152,7 @@ describe('documents and sharing', () => {
 
     it('lets an editor save changes after the owner upgrades their role', async () => {
       await request(aliceCookie, 'POST', `/api/documents/${documentId}/shares`, {
-        email: 'bob@ajaia.dev',
+        email: 'bob@example.com',
         role: 'editor',
       });
 
@@ -166,7 +166,7 @@ describe('documents and sharing', () => {
 
     it('does not let a non-owner manage sharing or delete', async () => {
       const shareResponse = await request(bobCookie, 'POST', `/api/documents/${documentId}/shares`, {
-        email: 'carol@ajaia.dev',
+        email: 'carol@example.com',
         role: 'editor',
       });
       expect(shareResponse.statusCode).toBe(403);
@@ -177,7 +177,7 @@ describe('documents and sharing', () => {
 
     it('returns 404 when sharing with an email that has no account', async () => {
       const response = await request(aliceCookie, 'POST', `/api/documents/${documentId}/shares`, {
-        email: 'nobody@ajaia.dev',
+        email: 'nobody@example.com',
         role: 'viewer',
       });
 

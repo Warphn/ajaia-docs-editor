@@ -1,17 +1,16 @@
-# Ajaia Docs
+# Dofa Docs
 
 A lightweight collaborative document editor for product and engineering teams, inspired by Google Docs. Write specs, RFCs and status updates with rich text, import existing files, and share them with teammates as viewers or editors.
 
-> Built for the Ajaia AI-Native Full Stack assessment ([brief](docs/assignment-brief.md)).
 
 **Live app:** https://ajaia-docs-hz3d.onrender.com (free tier: the first visit after idling can take ~50 s while the server wakes up)
 **Demo accounts** (password `demo1234` for all, or use the one-click buttons on the login page):
 
 | Account | Starts with |
 |---|---|
-| `alice@ajaia.dev` | Owns "Welcome to Ajaia Docs", shared with Bob as editor |
-| `bob@ajaia.dev` | Sees the welcome document under **Shared with me** |
-| `carol@ajaia.dev` | No documents (good for testing sharing from scratch) |
+| `alice@example.com` | Owns "Welcome to Dofa", shared with Bob as editor |
+| `bob@example.com` | Sees the welcome document under **Shared with me** |
+| `carol@example.com` | No documents (good for testing sharing from scratch) |
 
 To try sharing, sign in as two people in different browsers (or one normal + one private window).
 
@@ -85,7 +84,7 @@ The backend API is documented with **Swagger / OpenAPI**. With the app running, 
 - **Local:** http://localhost:3000/api/docs
 - **Live:** https://ajaia-docs-hz3d.onrender.com/api/docs
 
-Raw OpenAPI JSON: `/api/docs/json`. To call protected endpoints from Swagger UI, first execute `POST /api/auth/login` (e.g. `alice@ajaia.dev` / `demo1234`); the browser keeps the session cookie.
+Raw OpenAPI JSON: `/api/docs/json`. To call protected endpoints from Swagger UI, first execute `POST /api/auth/login` (e.g. `alice@example.com` / `demo1234`); the browser keeps the session cookie.
 
 ## Deployment
 
@@ -119,8 +118,6 @@ Deliberately out of scope for the 4–6 hour timebox:
 | [Database](docs/database/database.md) | Schema, ER diagram, relationships, indexes, migrations |
 | [Testing](docs/testing.md) | Strategy, what each suite proves, running against real Postgres |
 | [AI workflow](docs/ai-process.md) | Tools, prompts, what AI sped up, what was changed, verification |
-| [Assignment brief](docs/assignment-brief.md) | Original requirements |
-| [SUBMISSION.md](SUBMISSION.md) | What is included, test accounts, status |
 
 ## Project structure
 

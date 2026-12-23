@@ -47,7 +47,7 @@ export function ShareDialog({ document, isOpen, onClose }: ShareDialogProps) {
             id="share-email"
             type="email"
             required
-            placeholder="teammate@ajaia.dev"
+            placeholder="teammate@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             className="h-9 min-w-0 flex-1 rounded-md border border-line-strong px-3 text-sm focus:border-primary"

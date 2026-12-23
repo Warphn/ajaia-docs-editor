@@ -9,7 +9,7 @@ export function Wordmark({ className = '', compactOnMobile = false }: WordmarkPr
     <span className={`flex items-center gap-2 ${className}`}>
       <img src="/favicon.svg" alt="" className="h-7 w-7" />
       <span className={`text-base font-semibold tracking-tight ${compactOnMobile ? 'hidden sm:inline' : ''}`}>
-        Ajaia Docs
+        Dofa
       </span>
     </span>
   );

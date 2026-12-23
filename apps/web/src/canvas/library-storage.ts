@@ -1,6 +1,6 @@
 import type { LibraryPersistedData, LibraryPersistenceAdapter } from '@excalidraw/excalidraw/data/library';
 
-export const LIBRARY_STORAGE_KEY = 'ajaia:excalidraw-library';
+export const LIBRARY_STORAGE_KEY = 'dofa:excalidraw-library';
 
 function browserStorage(): Storage | null {
   try {

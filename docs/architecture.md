@@ -2,7 +2,7 @@
 
 ## Product slice
 
-**Ajaia Docs is a lightweight document editor for product and engineering teams.** The brief asks for a Google Docs–inspired tool that helps internal teams move faster; tech teams were chosen as the target because their daily deliverables (feature specs, RFCs, status updates, postmortems) are document-shaped and repetitive.
+**Dofa is a lightweight document editor for product and engineering teams.** The brief asks for a Google Docs–inspired tool that helps internal teams move faster; tech teams were chosen as the target because their daily deliverables (feature specs, RFCs, status updates, postmortems) are document-shaped and repetitive.
 
 Priorities, in order:
 

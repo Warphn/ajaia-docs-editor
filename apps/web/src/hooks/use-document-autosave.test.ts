@@ -11,7 +11,7 @@ function savedDocument(version: number): DocumentDetail {
     id: DOCUMENT_ID,
     title: 'Spec',
     access: 'owner',
-    owner: { id: 'owner', email: 'alice@ajaia.dev', name: 'Alice Martins' },
+    owner: { id: 'owner', email: 'alice@example.com', name: 'Alice Martins' },
     teamId: null,
     contentHtml: '',
     version,

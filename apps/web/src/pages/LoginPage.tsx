@@ -8,9 +8,9 @@ import { Wordmark } from '../components/Wordmark';
 const DEMO_PASSWORD = 'demo1234';
 
 const DEMO_ACCOUNTS = [
-  { name: 'Alice Martins', email: 'alice@ajaia.dev', hint: 'Owns the welcome document' },
-  { name: 'Bob Chen', email: 'bob@ajaia.dev', hint: 'Can edit the document Alice shared' },
-  { name: 'Carol Silva', email: 'carol@ajaia.dev', hint: 'Starts with no documents' },
+  { name: 'Alice Martins', email: 'alice@example.com', hint: 'Owns the welcome document' },
+  { name: 'Bob Chen', email: 'bob@example.com', hint: 'Can edit the document Alice shared' },
+  { name: 'Carol Silva', email: 'carol@example.com', hint: 'Starts with no documents' },
 ];
 
 export function LoginPage() {

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-const storageKey = (documentId: string) => `ajaia:page-locked:${documentId}`;
+const storageKey = (documentId: string) => `dofa:page-locked:${documentId}`;
 
 function readLock(documentId: string): boolean {
   try {

@@ -12,7 +12,7 @@ describe('templates', () => {
     const login = await context.app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: 'alice@ajaia.dev', password: DEMO_PASSWORD },
+      payload: { email: 'alice@example.com', password: DEMO_PASSWORD },
     });
     cookie = `${SESSION_COOKIE_NAME}=${login.cookies[0]!.value}`;
   });

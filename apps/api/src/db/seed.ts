@@ -7,13 +7,13 @@ import { documents, documentShares, teamMembers, teams, users } from './schema.j
 export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_USERS = [
-  { email: 'alice@ajaia.dev', name: 'Alice Martins' },
-  { email: 'bob@ajaia.dev', name: 'Bob Chen' },
-  { email: 'carol@ajaia.dev', name: 'Carol Silva' },
+  { email: 'alice@example.com', name: 'Alice Martins' },
+  { email: 'bob@example.com', name: 'Bob Chen' },
+  { email: 'carol@example.com', name: 'Carol Silva' },
 ] as const;
 
 const WELCOME_DOCUMENT_HTML = `
-<h1>Welcome to Ajaia Docs</h1>
+<h1>Welcome to Dofa</h1>
 <p>This document is owned by <strong>Alice</strong> and shared with <strong>Bob</strong> as an <em>editor</em>.</p>
 <h2>Try it out</h2>
 <ul>
@@ -48,7 +48,7 @@ export async function seedDemoData(db: Database): Promise<void> {
       .values({ ...demoUser, passwordHash })
       .returning({ id: users.id });
     userIdsByEmail.set(demoUser.email, createdUser!.id);
-    if (demoUser.email === 'alice@ajaia.dev') {
+    if (demoUser.email === 'alice@example.com') {
       aliceWasCreated = true;
     }
   }
@@ -62,15 +62,15 @@ export async function seedDemoData(db: Database): Promise<void> {
   const [welcomeDocument] = await db
     .insert(documents)
     .values({
-      ownerId: userIdsByEmail.get('alice@ajaia.dev')!,
-      title: 'Welcome to Ajaia Docs',
+      ownerId: userIdsByEmail.get('alice@example.com')!,
+      title: 'Welcome to Dofa',
       contentHtml: WELCOME_DOCUMENT_HTML,
     })
     .returning({ id: documents.id });
 
   await db.insert(documentShares).values({
     documentId: welcomeDocument!.id,
-    userId: userIdsByEmail.get('bob@ajaia.dev')!,
+    userId: userIdsByEmail.get('bob@example.com')!,
     role: 'editor',
   });
 }
@@ -79,9 +79,9 @@ export async function seedDemoData(db: Database): Promise<void> {
 const DEMO_TEAMS = [
   {
     name: 'Mobile app',
-    memberEmails: ['alice@ajaia.dev', 'bob@ajaia.dev'],
+    memberEmails: ['alice@example.com', 'bob@example.com'],
     document: {
-      ownerEmail: 'bob@ajaia.dev',
+      ownerEmail: 'bob@example.com',
       title: 'Mobile app — release checklist',
       contentHtml:
         '<h1>Release checklist</h1><p>Shared with everyone in the <strong>Mobile app</strong> team.</p>' +
@@ -90,9 +90,9 @@ const DEMO_TEAMS = [
   },
   {
     name: 'Platform',
-    memberEmails: ['alice@ajaia.dev', 'carol@ajaia.dev'],
+    memberEmails: ['alice@example.com', 'carol@example.com'],
     document: {
-      ownerEmail: 'carol@ajaia.dev',
+      ownerEmail: 'carol@example.com',
       title: 'Platform — on-call handbook',
       contentHtml:
         '<h1>On-call handbook</h1><p>Shared with everyone in the <strong>Platform</strong> team.</p>' +

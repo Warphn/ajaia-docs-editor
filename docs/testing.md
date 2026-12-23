@@ -39,8 +39,8 @@ Integration tests use Fastify's `inject` (no open ports) on the real app built b
 The production driver (postgres-js) differs from PGlite, so the same integration suite can target a server:
 
 ```bash
-docker run -d --rm --name ajaia-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ajaia -p 55432:5432 postgres:17-alpine
-TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/ajaia npm test -w apps/api -- --no-file-parallelism
+docker run -d --rm --name dofa-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=dofa -p 55432:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/dofa npm test -w apps/api -- --no-file-parallelism
 ```
 
 All suites pass on Postgres 17 as well.
