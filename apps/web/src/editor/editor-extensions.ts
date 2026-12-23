@@ -2,11 +2,12 @@ import Image from '@tiptap/extension-image';
 import { FontFamily, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
+import { DrawingBlock, TransferMarker } from './drawing/drawing-block-extension';
 import { MermaidDiagram } from './mermaid/mermaid-diagram-extension';
 
 /**
- * Image node that remembers which canvas drawing it came from (data-drawing-id),
- * so the canvas can offer "Remove from document" for drawings already included.
+ * Image node that keeps data-drawing-id: it marks pictures of drawings included in documents before
+ * drawings became editable blocks.
  */
 const DocumentImage = Image.extend({
   addAttributes() {
@@ -35,7 +36,9 @@ export function createEditorExtensions() {
     TextStyle,
     FontFamily,
     MermaidDiagram,
-    // Drawings included from the canvas (SVG data URIs) and pictures from imported .docx files.
+    DrawingBlock,
+    TransferMarker,
+    // Pictures from imported .docx files, and drawings included before they became blocks (SVG data URIs).
     DocumentImage.configure({ allowBase64: true, inline: false, HTMLAttributes: { class: 'document-image' } }),
   ];
 }

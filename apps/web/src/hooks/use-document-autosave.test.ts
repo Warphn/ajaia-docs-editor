@@ -104,4 +104,18 @@ describe('useDocumentAutosave', () => {
     expect(updateDocument).toHaveBeenLastCalledWith(DOCUMENT_ID, { contentHtml: '<p>draft</p>', version: 1 });
     expect(result.current.status).toBe('saved');
   });
+
+  it('waits for beforeSave, and keeps the edits when it fails', async () => {
+    const updateDocument = vi.spyOn(api, 'updateDocument').mockResolvedValue(savedDocument(2));
+    const beforeSave = vi.fn().mockRejectedValueOnce(new Error('Canvas not saved')).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useDocumentAutosave({ documentId: DOCUMENT_ID, initialVersion: 1, beforeSave }));
+
+    act(() => result.current.queueChange({ contentHtml: '<p>Moved</p>' }));
+    await advancePastDebounce();
+    expect(updateDocument).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ status: 'error', errorMessage: 'Canvas not saved' });
+
+    await act(() => result.current.saveNow());
+    expect(updateDocument).toHaveBeenCalledWith(DOCUMENT_ID, { contentHtml: '<p>Moved</p>', version: 1 });
+  });
 });

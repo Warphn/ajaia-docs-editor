@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { documentHtmlToMarkdown, markdownFileName } from './export-markdown';
+import { shape } from '../drawing/model/test-elements';
+import { documentHtmlToMarkdown, markdownFileName, replaceDrawingsWithImages } from './export-markdown';
 
 describe('documentHtmlToMarkdown', () => {
   it('converts headings, paragraphs and inline formatting', () => {
@@ -52,6 +53,16 @@ describe('documentHtmlToMarkdown', () => {
 
   it('drops font wrappers but keeps their text', () => {
     expect(documentHtmlToMarkdown('<p><span style="font-family: Georgia">Serif text</span></p>')).toBe('Serif text');
+  });
+});
+
+describe('replaceDrawingsWithImages', () => {
+  it('turns a drawing into a picture described by its texts', async () => {
+    const block = document.createElement('div');
+    block.dataset.type = 'drawing';
+    block.dataset.drawing = JSON.stringify([shape('box', { label: 'API' })]);
+    const html = await replaceDrawingsWithImages(`<p>Before</p>${block.outerHTML}`);
+    expect(documentHtmlToMarkdown(html)).toMatch(/^Before\n\n!\[Drawing: API\]\(data:image\/svg\+xml;base64,[\w+/=]+\)$/);
   });
 });
 

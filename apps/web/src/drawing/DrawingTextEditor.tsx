@@ -68,6 +68,8 @@ export function DrawingTextEditor({ element, onFinish }: DrawingTextEditorProps)
         event.stopPropagation();
         if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
           event.preventDefault();
+          // Back to the surface that opened the text box, so shortcuts keep working. Losing focus finishes.
+          event.currentTarget.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
           finish();
         }
       }}

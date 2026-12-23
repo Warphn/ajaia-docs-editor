@@ -1,11 +1,10 @@
+import type { Point } from '../drawing/model/types';
 import { PAGE_WIDTH_PX } from '../editor/page-format';
 
-export interface Point {
-  x: number;
-  y: number;
-}
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 4;
 
-/** Excalidraw's view state: scene coordinate → screen = (scene + scroll) × zoom. */
+/** What part of the canvas is on screen: screen = (canvas + scroll) × zoom. */
 export interface CanvasViewport {
   scrollX: number;
   scrollY: number;
@@ -16,16 +15,23 @@ export interface CanvasViewport {
 export const PAGE_ORIGIN: Point = { x: 0, y: 0 };
 /** Width of the A4 sheet on the canvas, in canvas units (CSS pixels at zoom 1). */
 export const PAGE_WIDTH = PAGE_WIDTH_PX;
-/** Space kept above the page so the canvas toolbar never covers it after a reset. */
-const RESET_TOP_MARGIN = 88;
+/** Space kept above the page after a reset. */
+const RESET_TOP_MARGIN = 32;
 
-/** Screen placement of the page inside the workspace, using the same math Excalidraw uses for elements. */
-export function pageScreenTransform(pagePosition: Point, viewport: CanvasViewport) {
-  return {
-    left: (pagePosition.x + viewport.scrollX) * viewport.zoom,
-    top: (pagePosition.y + viewport.scrollY) * viewport.zoom,
-    scale: viewport.zoom,
-  };
+/** Canvas coordinates of a point inside the workspace. */
+export function screenToCanvas(screenPoint: Point, viewport: CanvasViewport): Point {
+  return { x: screenPoint.x / viewport.zoom - viewport.scrollX, y: screenPoint.y / viewport.zoom - viewport.scrollY };
+}
+
+export function canvasToScreen(canvasPoint: Point, viewport: CanvasViewport): Point {
+  return { x: (canvasPoint.x + viewport.scrollX) * viewport.zoom, y: (canvasPoint.y + viewport.scrollY) * viewport.zoom };
+}
+
+/** Changes the zoom keeping the canvas point under `anchor` in the same place on screen. */
+export function zoomAround(viewport: CanvasViewport, anchor: Point, nextZoom: number): CanvasViewport {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
+  const fixedPoint = screenToCanvas(anchor, viewport);
+  return { zoom, scrollX: anchor.x / zoom - fixedPoint.x, scrollY: anchor.y / zoom - fixedPoint.y };
 }
 
 /** Converts a pointer movement on screen into a page movement on the canvas (zoom-aware). */

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./drawing/fonts/fonts.css";
 
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -25,6 +26,22 @@
   --color-on-accent: #ffffff;
   --color-code-background: #1b2230;
   --color-code-text: #e6eaf2;
+}
+
+/* Drawing palette. Light values are repeated in drawing/model/palette.ts, for exported files. */
+:root {
+  --drawing-stroke-ink: #1b2230;
+  --drawing-stroke-red: #c92a2a;
+  --drawing-stroke-orange: #d9480f;
+  --drawing-stroke-yellow: #a87400;
+  --drawing-stroke-green: #2b8a3e;
+  --drawing-stroke-blue: #1864ab;
+  --drawing-fill-ink: #dfe3ea;
+  --drawing-fill-red: #ffc9c9;
+  --drawing-fill-orange: #ffd8a8;
+  --drawing-fill-yellow: #ffec99;
+  --drawing-fill-green: #b2f2bb;
+  --drawing-fill-blue: #a5d8ff;
 }
 
 /*
@@ -54,12 +71,25 @@
     --color-on-accent: #0d1220;
     --color-code-background: #0b0e14;
     --color-code-text: #e6eaf2;
+
+    --drawing-stroke-ink: #e6e9ef;
+    --drawing-stroke-red: #ff8787;
+    --drawing-stroke-orange: #ffa94d;
+    --drawing-stroke-yellow: #ffd43b;
+    --drawing-stroke-green: #69db7c;
+    --drawing-stroke-blue: #74c0fc;
+    --drawing-fill-ink: #363f50;
+    --drawing-fill-red: #5a2a2d;
+    --drawing-fill-orange: #57391d;
+    --drawing-fill-yellow: #50441a;
+    --drawing-fill-green: #22462e;
+    --drawing-fill-blue: #1f3f5e;
   }
 
   /*
-   * Figures keep a light background in the dark theme, like a pasted picture: Mermaid draws dark
-   * lines on a transparent background, and included drawings are exported on white. They also print
-   * exactly as they look.
+   * Pictures keep a light background in the dark theme: Mermaid draws dark lines on a transparent
+   * background, and pictures of old drawings were exported on white. Drawings made of elements do not
+   * need it, because their colors follow the theme.
    */
   :root[data-theme="dark"] .document-content .mermaid-diagram svg,
   :root[data-theme="dark"] .document-content img.document-image {
@@ -224,15 +254,152 @@
   outline-offset: 2px;
 }
 
-/* Excalidraw paints its own background; keep it transparent so the dotted canvas shows through. */
-.canvas-workspace .excalidraw {
-  --default-bg-color: transparent;
+/*
+ * Canvas: page and drawings are children of .canvas-world, which carries the pan and zoom transform.
+ * Drawing layers have no size of their own; everything is drawn as overflow, in canvas coordinates.
+ */
+.canvas-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.drawing-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Its own compositor layer: dragging hundreds of elements repaints nothing. */
+.drawing-drag-layer {
+  will-change: transform;
+}
+
+.canvas-surface {
+  touch-action: none;
+}
+
+.canvas-surface[data-tool="hand"] {
+  cursor: grab;
+}
+
+.canvas-surface:is([data-tool="rectangle"], [data-tool="diamond"], [data-tool="ellipse"], [data-tool="arrow"], [data-tool="line"], [data-tool="pencil"], [data-tool="eraser"]) {
+  cursor: crosshair;
+}
+
+.canvas-surface[data-tool="text"] {
+  cursor: text;
+}
+
+.canvas-surface[data-tool="select"][data-over-element] {
+  cursor: move;
+}
+
+.canvas-surface[data-panning] {
+  cursor: grabbing;
+}
+
+.canvas-page[data-inert] {
+  pointer-events: none;
+}
+
+.drawing-outline {
+  fill: none;
+  stroke: var(--color-primary);
+}
+
+.drawing-marquee {
+  fill: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  stroke: var(--color-primary);
+}
+
+.drawing-handle {
+  fill: var(--color-sheet);
+  stroke: var(--color-primary);
+}
+
+.drawing-text-editor {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   background: transparent;
 }
 
-/* Writing mode: drawings stay visible, but Excalidraw's toolbars and panels are hidden until "Draw". */
-.canvas-workspace[data-drawing="false"] .excalidraw .layer-ui__wrapper {
-  display: none;
+.drawing-no-fill {
+  background: linear-gradient(to top right, transparent 46%, var(--color-danger) 46% 54%, transparent 54%);
+}
+
+/* Where a dragged drawing would land in the document. */
+.drop-line,
+.drop-outline {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.drop-line {
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+
+.drop-outline {
+  border: 2px solid var(--color-primary);
+  border-radius: 6px;
+}
+
+/* Drawing inside the document. */
+.drawing-block {
+  position: relative;
+  border-radius: 6px;
+}
+
+.drawing-static {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.drawing-block-editable[data-state="idle"],
+.drawing-block-editable[data-state="selected"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.drawing-block-editable[data-state="idle"]:hover {
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+.drawing-block[data-state="selected"] {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.drawing-block[data-state="editing"] {
+  box-shadow: 0 0 0 2px var(--color-primary-soft), 0 0 0 3px var(--color-primary);
+}
+
+.drawing-block[data-dragged] {
+  opacity: 0.3;
+}
+
+.drawing-block-editor {
+  position: relative;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 /* On-screen A4 sheet: same width and margins as the printed page (see editor/page-format.ts). */
@@ -286,7 +453,9 @@
   header,
   [role="toolbar"],
   .print-hidden,
-  .excalidraw {
+  .canvas-world > .drawing-layer,
+  .drawing-outline,
+  .drawing-handle {
     display: none !important;
   }
 
@@ -297,8 +466,10 @@
   }
 
   .canvas-workspace,
-  .canvas-workspace > div,
+  .canvas-surface,
+  .canvas-world,
   .canvas-page {
+    display: block !important;
     position: static !important;
     transform: none !important;
     overflow: visible !important;
@@ -332,5 +503,9 @@
 
   .ProseMirror-selectednode {
     outline: none !important;
+  }
+
+  .drawing-block {
+    box-shadow: none !important;
   }
 }

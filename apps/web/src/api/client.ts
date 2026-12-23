@@ -1,11 +1,12 @@
+import type { DrawingScene } from '../drawing/model/types';
 import type {
-  CanvasScene,
   DocumentChanges,
   DocumentDetail,
   DocumentList,
   DocumentSummary,
   DocumentTemplate,
   Share,
+  StoredCanvasScene,
   ShareRole,
   Team,
   User,
@@ -92,7 +93,7 @@ export const api = {
   listTemplates: () => request<{ templates: DocumentTemplate[] }>('GET', '/api/templates'),
 
   getCanvas: (documentId: string) =>
-    request<{ scene: CanvasScene | null }>('GET', `/api/documents/${documentId}/canvas`),
-  saveCanvas: (documentId: string, scene: CanvasScene) =>
-    request<{ scene: CanvasScene }>('PUT', `/api/documents/${documentId}/canvas`, scene),
+    request<{ scene: StoredCanvasScene | null }>('GET', `/api/documents/${documentId}/canvas`),
+  saveCanvas: (documentId: string, scene: DrawingScene) =>
+    request<{ scene: DrawingScene }>('PUT', `/api/documents/${documentId}/canvas`, scene),
 };

@@ -9,6 +9,8 @@ export const AUTOSAVE_DELAY_MS = 800;
 interface AutosaveOptions {
   documentId: string;
   initialVersion: number;
+  /** Awaited before each save; rejecting reports an error and keeps the changes for the next attempt. */
+  beforeSave?: (changes: DocumentChanges) => Promise<void> | undefined;
   onSaved?: (document: DocumentDetail) => void;
 }
 
@@ -21,7 +23,7 @@ function hasChanges(changes: DocumentChanges): boolean {
  * Every save sends the last known version; a 409 means someone else saved first, so autosave stops
  * (status "conflict") instead of overwriting their work.
  */
-export function useDocumentAutosave({ documentId, initialVersion, onSaved }: AutosaveOptions) {
+export function useDocumentAutosave({ documentId, initialVersion, beforeSave, onSaved }: AutosaveOptions) {
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -32,6 +34,8 @@ export function useDocumentAutosave({ documentId, initialVersion, onSaved }: Aut
   const hasConflictRef = useRef(false);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
+  const beforeSaveRef = useRef(beforeSave);
+  beforeSaveRef.current = beforeSave;
 
   const saveNow = useCallback(async (): Promise<void> => {
     window.clearTimeout(debounceTimerRef.current);
@@ -45,6 +49,7 @@ export function useDocumentAutosave({ documentId, initialVersion, onSaved }: Aut
     setStatus('saving');
 
     try {
+      await beforeSaveRef.current?.(changesToSave);
       const savedDocument = await api.updateDocument(documentId, { ...changesToSave, version: versionRef.current });
       versionRef.current = savedDocument.version;
       isSavingRef.current = false;

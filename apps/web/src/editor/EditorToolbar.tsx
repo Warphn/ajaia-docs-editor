@@ -11,9 +11,10 @@ import {
   Underline,
   Undo2,
   Workflow,
-  type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Divider, ToolbarButton } from '../components/ToolbarButton';
+import { DrawingStyleControls, DrawingToolButtons, useActiveDrawingStyle } from '../drawing/DrawingToolbar';
+import type { DrawingTools } from '../drawing/drawing-tools';
 import { findFontOption, FONT_OPTIONS } from './font-options';
 
 type BlockStyle = 'paragraph' | 'heading1' | 'heading2' | 'heading3';
@@ -25,7 +26,32 @@ const BLOCK_STYLE_LABELS: Record<BlockStyle, string> = {
   heading3: 'Heading 3',
 };
 
-export function EditorToolbar({ editor, children }: { editor: Editor; children?: ReactNode }) {
+const TOOLBAR_CLASSES = 'flex min-h-11.5 flex-wrap items-center gap-0.5 border-b border-line bg-sheet px-2 py-1.5 sm:px-4';
+
+/**
+ * Text formatting and, where the canvas is available, the drawing tools. While drawing, the colors and
+ * stroke take the place of the text formatting, so nothing ever floats over the page.
+ */
+export function EditorToolbar({ editor, drawingTools }: { editor: Editor; drawingTools: DrawingTools | null }) {
+  return (
+    <div role="toolbar" aria-label="Formatting" className={TOOLBAR_CLASSES}>
+      {drawingTools ? <DrawingAwareControls editor={editor} tools={drawingTools} /> : <TextControls editor={editor} />}
+    </div>
+  );
+}
+
+function DrawingAwareControls({ editor, tools }: { editor: Editor; tools: DrawingTools }) {
+  const activeStyle = useActiveDrawingStyle(tools);
+  return (
+    <>
+      <DrawingToolButtons tools={tools} />
+      <Divider />
+      {activeStyle ? <DrawingStyleControls tools={tools} style={activeStyle} /> : <TextControls editor={editor} />}
+    </>
+  );
+}
+
+function TextControls({ editor }: { editor: Editor }) {
   // Subscribing through useEditorState re-renders the toolbar only when these values change.
   const state = useEditorState({
     editor,
@@ -64,11 +90,7 @@ export function EditorToolbar({ editor, children }: { editor: Editor; children?:
   }
 
   return (
-    <div
-      role="toolbar"
-      aria-label="Formatting"
-      className="flex flex-wrap items-center gap-0.5 border-b border-line bg-sheet px-2 py-1.5 sm:px-4"
-    >
+    <>
       <ToolbarButton icon={Undo2} label="Undo (Ctrl+Z)" onClick={() => editor.chain().focus().undo().run()} disabled={!state.canUndo} />
       <ToolbarButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={() => editor.chain().focus().redo().run()} disabled={!state.canRedo} />
       <Divider />
@@ -124,8 +146,7 @@ export function EditorToolbar({ editor, children }: { editor: Editor; children?:
         <Workflow size={17} aria-hidden="true" />
         Diagram
       </button>
-      {children}
-    </div>
+    </>
   );
 }
 
@@ -136,37 +157,4 @@ function currentBlockStyle(editor: Editor): BlockStyle {
     }
   }
   return 'paragraph';
-}
-
-interface ToolbarButtonProps {
-  icon: LucideIcon;
-  label: string;
-  onClick: () => void;
-  isActive?: boolean;
-  disabled?: boolean;
-}
-
-export function ToolbarButton({ icon: Icon, label, onClick, isActive = false, disabled = false }: ToolbarButtonProps) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={isActive}
-      disabled={disabled}
-      // Keep the text selection when clicking a toolbar button.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={
-        'inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-35 ' +
-        (isActive ? 'bg-primary-soft text-primary' : 'text-ink-muted hover:bg-canvas hover:text-ink')
-      }
-    >
-      <Icon size={17} aria-hidden="true" />
-    </button>
-  );
-}
-
-export function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />;
 }

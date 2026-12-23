@@ -61,7 +61,7 @@ function subscribe(onThemeChange: () => void) {
   return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
 }
 
-/** Current theme for components that must pass it on (e.g. Excalidraw), plus a toggle. */
+/** Current theme for components that must pass it on, plus a toggle. */
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getCurrentTheme);
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');

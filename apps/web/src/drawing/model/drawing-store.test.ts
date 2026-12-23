@@ -74,6 +74,7 @@ describe('createDrawingStore', () => {
       direction: 'toDocument',
       place: { drawingId: 'drawing', blockIndex: 0, isExistingDrawing: false },
       documentElements: [shape('a')],
+      canvasElements: [shape('a')],
     };
     store.commit([], transfer);
     store.undo();

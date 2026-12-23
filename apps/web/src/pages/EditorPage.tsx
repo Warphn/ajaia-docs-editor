@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { EditorContent, useEditor } from '@tiptap/react';
 import { ArrowLeft, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -16,21 +16,21 @@ import { createEditorExtensions } from '../editor/editor-extensions';
 import { EditorToolbar } from '../editor/EditorToolbar';
 import { downloadMarkdown } from '../editor/export-markdown';
 import { useDocumentAutosave } from '../hooks/use-document-autosave';
-import type { DropPoint } from '../canvas/CanvasWorkspace';
-import { DRAWING_DRAG_TYPE } from '../canvas/IncludeDrawingChip';
-import { collectDrawingIds, insertDrawingImage, removeDrawingImages } from '../editor/drawing-images';
+import type { CanvasSaveGuard } from '../canvas/CanvasWorkspace';
+import { createDrawingTools } from '../drawing/drawing-tools';
 import { PAGE_CONTENT_HEIGHT_MM, PAGE_FORMAT_MM } from '../editor/page-format';
 import { PageBreakGuides, usePageCount } from '../editor/PageBreakGuides';
 import { documentKeys, useCanvas, useDocument } from '../hooks/use-documents';
 import { useMediaQuery } from '../hooks/use-media-query';
 
-// Excalidraw is large; it loads only when a document opens on a screen wide enough for the canvas.
+// The canvas loads only when a document opens on a screen wide enough for it.
 const CanvasWorkspace = lazy(() =>
   import('../canvas/CanvasWorkspace').then((module) => ({ default: module.CanvasWorkspace })),
 );
 
 export function EditorPage() {
   const { documentId = '' } = useParams();
+  const queryClient = useQueryClient();
   const documentQuery = useDocument(documentId);
   // Bumped to remount the workspace with fresh data after a save conflict.
   const [loadCount, setLoadCount] = useState(0);
@@ -54,7 +54,11 @@ export function EditorPage() {
   }
 
   async function reloadLatestVersion() {
-    await documentQuery.refetch();
+    // Both at once: a drawing may have moved between them in the version being loaded.
+    await Promise.all([
+      documentQuery.refetch(),
+      queryClient.refetchQueries({ queryKey: documentKeys.canvas(documentId) }),
+    ]);
     setLoadCount((count) => count + 1);
   }
 
@@ -83,17 +87,17 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
   const lastSavedTitleRef = useRef(document.title);
   const isCanvasLayout = useMediaQuery(CANVAS_MEDIA_QUERY);
   const canvasQuery = useCanvas(document.id, { enabled: isCanvasLayout });
-  const includeSelectionRef = useRef<((dropPoint?: DropPoint) => Promise<void>) | null>(null);
+  const [drawingTools] = useState(createDrawingTools);
+  const canvasSaveGuardRef = useRef<CanvasSaveGuard | null>(null);
   const revealScreenRectRef = useRef<((rect: { top: number; bottom: number }) => void) | null>(null);
-  const editorRef = useRef<Editor | null>(null);
-  const [includedDrawingIds, setIncludedDrawingIds] = useState<ReadonlySet<string>>(
-    () => new Set(drawingIdsInHtml(document.contentHtml)),
-  );
 
   const autosave = useDocumentAutosave({
     documentId: document.id,
     initialVersion: document.version,
+    beforeSave: ({ contentHtml }) =>
+      contentHtml === undefined ? undefined : canvasSaveGuardRef.current?.beforeDocumentSave(contentHtml),
     onSaved: (savedDocument) => {
+      canvasSaveGuardRef.current?.afterDocumentSave(savedDocument.contentHtml);
       lastSavedTitleRef.current = savedDocument.title;
       // Keep the cached copy current so reopening the document shows the latest content.
       queryClient.setQueryData(documentKeys.detail(document.id), savedDocument);
@@ -117,26 +121,11 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
         revealScreenRectRef.current(view.coordsAtPos(view.state.selection.head));
         return true;
       },
-      // Dropping the "Include in document" chip inserts the canvas selection where it lands.
-      handleDrop: (_view, event) => {
-        if (!event.dataTransfer?.types.includes(DRAWING_DRAG_TYPE)) {
-          return false;
-        }
-        event.preventDefault();
-        void includeSelectionRef.current?.({ clientX: event.clientX, clientY: event.clientY });
-        return true;
-      },
     },
     onUpdate: ({ editor: updatedEditor }) => {
       autosave.queueChange({ contentHtml: updatedEditor.getHTML() });
-      // Keep the canvas' "Include / Remove" toggle in sync, also when an image is deleted by hand.
-      const currentDrawingIds = collectDrawingIds(updatedEditor.state.doc);
-      setIncludedDrawingIds((previousIds) =>
-        sameIds(previousIds, currentDrawingIds) ? previousIds : new Set(currentDrawingIds),
-      );
     },
   });
-  editorRef.current = editor;
 
   // The list shows titles and "edited" times, so refresh it after leaving the editor.
   useEffect(() => () => void queryClient.invalidateQueries({ queryKey: documentKeys.list }), [queryClient]);
@@ -170,7 +159,7 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
   // Exports what is on screen, including edits the autosave has not sent yet.
   function exportMarkdown() {
     if (editor) {
-      downloadMarkdown(title.trim() || lastSavedTitleRef.current, editor.getHTML());
+      void downloadMarkdown(title.trim() || lastSavedTitleRef.current, editor.getHTML());
     }
   }
 
@@ -234,7 +223,7 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
         </Button>
       </AppHeader>
 
-      {canEdit && editor && <EditorToolbar editor={editor} />}
+      {canEdit && editor && <EditorToolbar editor={editor} drawingTools={isCanvasLayout ? drawingTools : null} />}
 
       {autosave.status === 'conflict' && (
         <div role="alert" className="print-hidden flex flex-wrap items-center gap-3 border-b border-line bg-warning-soft px-4 py-2.5 text-sm text-warning sm:px-6">
@@ -257,20 +246,20 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
       )}
 
       {isCanvasLayout ? (
-        canvasQuery.isSuccess ? (
+        canvasQuery.isSuccess && editor ? (
           <Suspense fallback={<CanvasLoadingMessage />}>
             <CanvasWorkspace
               documentId={document.id}
               canEdit={canEdit}
+              editor={editor}
+              tools={drawingTools}
               initialScene={canvasQuery.data.scene}
+              initialContentHtml={document.contentHtml}
               page={pageSheet}
-              includedDrawingIds={includedDrawingIds}
-              includeSelectionRef={includeSelectionRef}
+              saveGuardRef={canvasSaveGuardRef}
               revealScreenRectRef={revealScreenRectRef}
-              onIncludeDrawing={(source, drawingId, dropPoint) =>
-                editorRef.current && insertDrawingImage(editorRef.current, { source, drawingId }, dropPoint)
-              }
-              onRemoveDrawing={(drawingId) => editorRef.current && removeDrawingImages(editorRef.current, drawingId)}
+              // Reopening the document right away must show what was just saved.
+              onSceneSaved={(scene) => queryClient.setQueryData(documentKeys.canvas(document.id), { scene })}
               onPrint={printPage}
               onExportMarkdown={exportMarkdown}
             />
@@ -293,15 +282,6 @@ function CanvasLoadingMessage({ error }: { error?: string | undefined }) {
       {error ? `Could not load the canvas: ${error}` : 'Loading canvas…'}
     </div>
   );
-}
-
-function sameIds(previousIds: ReadonlySet<string>, currentIds: readonly string[]) {
-  return previousIds.size === new Set(currentIds).size && currentIds.every((drawingId) => previousIds.has(drawingId));
-}
-
-/** Drawing ids in saved HTML, before the editor exists (data-drawing-id attributes). */
-function drawingIdsInHtml(html: string): string[] {
-  return [...html.matchAll(/data-drawing-id="([^"]+)"/g)].map((match) => match[1]!);
 }
 
 /** Uses the document title as the PDF file name, then restores the tab title. */

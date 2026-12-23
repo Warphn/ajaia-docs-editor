@@ -1,3 +1,6 @@
+import type { LegacyCanvasScene } from '../drawing/legacy/convert-legacy-scene';
+import type { DrawingScene } from '../drawing/model/types';
+
 /** Mirrors the API response shapes documented in Swagger (/api/docs). */
 
 export interface User {
@@ -50,12 +53,8 @@ export interface DocumentTemplate {
   audience: string;
 }
 
-/** Whiteboard around the page, stored by the API as-is (Excalidraw's own element format). */
-export interface CanvasScene {
-  elements: readonly Record<string, unknown>[];
-  files: Record<string, Record<string, unknown>>;
-  pagePosition: { x: number; y: number };
-}
+/** Canvas around the page. Scenes saved before the native canvas come in the old format. */
+export type StoredCanvasScene = DrawingScene | LegacyCanvasScene;
 
 export interface DocumentChanges {
   title?: string;

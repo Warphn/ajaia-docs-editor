@@ -28,7 +28,7 @@ export function useCanvas(documentId: string, { enabled }: { enabled: boolean })
     queryKey: documentKeys.canvas(documentId),
     queryFn: () => api.getCanvas(documentId),
     enabled,
-    // Loaded once as Excalidraw's initial data; afterwards the canvas component owns the live scene.
+    // Loaded once as the initial drawings; afterwards the canvas component owns the live scene.
     staleTime: Infinity,
     gcTime: 0,
   });

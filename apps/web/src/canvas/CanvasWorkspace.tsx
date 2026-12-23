@@ -1,475 +1,546 @@
-import {
-  CaptureUpdateAction,
-  Excalidraw,
-  newElementWith,
-  parseLibraryTokensFromUrl,
-  useHandleLibrary,
-} from '@excalidraw/excalidraw';
-import '@excalidraw/excalidraw/index.css';
-import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { CanvasScene } from '../api/types';
+import type { Editor } from '@tiptap/react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { api } from '../api/client';
+import type { StoredCanvasScene } from '../api/types';
+import { convertLegacyScene } from '../drawing/legacy/convert-legacy-scene';
+import type { DrawingTools } from '../drawing/drawing-tools';
+import { useDrawingToolsState } from '../drawing/drawing-tools';
+import { DrawingTextEditor } from '../drawing/DrawingTextEditor';
+import { ElementView } from '../drawing/ElementView';
+import { centerOf, combinedBounds } from '../drawing/model/geometry';
+import { elementsToSaveOnCanvas, mustDocumentWaitForCanvas } from '../drawing/model/save-safety';
+import { translateElements } from '../drawing/model/transform';
+import { SCENE_VERSION, type DrawingElement, type DrawingScene, type Point } from '../drawing/model/types';
+import { isDragBeyondThreshold, trackPointer } from '../drawing/pointer-gesture';
+import { ElementsLayer, InteractionLayer } from '../drawing/SurfaceLayers';
+import { useDrawingSurface } from '../drawing/use-drawing-surface';
+import { elementIdsInHtml, findDrawing, moveDrawingBlock } from '../editor/drawing/document-drawings';
+import { createDocumentLink } from '../editor/drawing/document-link';
+import { DrawingBlocksContext, type DrawingBlocks } from '../editor/drawing/drawing-blocks-context';
+import { clientToDrawing, drawingFrameIn, type DrawingFrame } from '../editor/drawing/drawing-frame';
+import { findDropPlace, type DropIndicator } from '../editor/drawing/drop-place';
+import { createCanvasSaver, type CanvasSaveStatus } from './canvas-saver';
 import { CanvasControls } from './CanvasControls';
-import { exportElementsAsImage } from './export-drawing';
-import { IncludeDrawingChip } from './IncludeDrawingChip';
-import { nameWindowForLibraryReturns } from './library-return';
-import { createLibraryStorageAdapter } from './library-storage';
-import {
-  gridBackgroundStyle,
-  movePage,
-  PAGE_ORIGIN,
-  PAGE_WIDTH,
-  pageScreenTransform,
-  viewportCenteredOnPage,
-  type CanvasViewport,
-  type Point,
-} from './page-geometry';
-import {
-  collectElementsForExport,
-  INCLUDED_DRAWING_KEY,
-  restoreDraggedElements,
-  sceneFingerprint,
-  sharedDrawingId,
-  type SceneElement,
-} from './scene-helpers';
-import { useCanvasAutosave } from './use-canvas-autosave';
+import { CanvasZoomControls } from './CanvasZoomControls';
+import { movePage, PAGE_ORIGIN, PAGE_WIDTH, viewportCenteredOnPage } from './page-geometry';
 import { usePageLock } from './use-page-lock';
-import { useTheme } from '../theme/theme';
+import { useViewport } from './use-viewport';
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 4;
-const libraryStorageAdapter = createLibraryStorageAdapter();
+/** Space kept between the text cursor and the edges of the workspace. */
+const CARET_MARGIN = 96;
 
-/** Where an included drawing should land: the editor cursor, or a point on screen (drag and drop). */
-export type DropPoint = { clientX: number; clientY: number };
+/** How the document's autosave cooperates with the canvas, so moved drawings are never lost. */
+export interface CanvasSaveGuard {
+  /** Resolves once the document may be saved without elements that moved to the canvas. */
+  beforeDocumentSave: (contentHtml: string) => Promise<void>;
+  afterDocumentSave: (contentHtml: string) => void;
+}
 
 export interface CanvasWorkspaceProps {
   documentId: string;
   canEdit: boolean;
-  initialScene: CanvasScene | null;
-  /** The document sheet (editor), rendered on the canvas at the page position. */
+  editor: Editor;
+  tools: DrawingTools;
+  initialScene: StoredCanvasScene | null;
+  /** Content of the document when it was opened. */
+  initialContentHtml: string;
+  /** The document sheet (editor), placed on the canvas at the page position. */
   page: ReactNode;
-  /** Ids of drawings currently present in the document, to offer "Remove" instead of "Include". */
-  includedDrawingIds: ReadonlySet<string>;
-  /** Inserts (or moves) a drawing image in the document. */
-  onIncludeDrawing: (imageSource: string, drawingId: string, dropPoint?: DropPoint) => void;
-  onRemoveDrawing: (drawingId: string) => void;
-  /** Lets the editor include the canvas selection when the "include" chip is dropped on the page. */
-  includeSelectionRef: React.RefObject<((dropPoint?: DropPoint) => Promise<void>) | null>;
+  saveGuardRef: React.RefObject<CanvasSaveGuard | null>;
   /** Lets the editor pan the canvas so the text cursor stays visible while typing. */
   revealScreenRectRef: React.RefObject<((rect: { top: number; bottom: number }) => void) | null>;
+  onSceneSaved: (scene: DrawingScene) => void;
   onPrint: () => void;
   onExportMarkdown: () => void;
 }
 
+interface BlockDrag {
+  drawingId: string;
+  elements: readonly DrawingElement[];
+  /** Canvas position of the drawing's own (0, 0). */
+  origin: Point;
+}
+
+function openScene(scene: StoredCanvasScene | null): DrawingScene {
+  if (!scene) {
+    return { version: SCENE_VERSION, elements: [], pagePosition: PAGE_ORIGIN };
+  }
+  return 'version' in scene ? scene : convertLegacyScene(scene);
+}
+
+const isInsidePage = (target: EventTarget) => target instanceof Element && target.closest('.canvas-page') !== null;
+
 /**
- * Infinite whiteboard (Excalidraw) with the document page floating on it.
- * The page is a regular DOM element positioned with the canvas' scroll and zoom, so the rich-text
- * editor keeps working normally while drawings live around it.
- *
- * Two modes: writing (default: canvas UI hidden, drawings visible but not editable) and drawing
- * (Excalidraw's toolbar and properties appear).
+ * Infinite canvas with the document page on it. Drawings and page share one coordinate system and one
+ * moving layer: drawings live around the page, and become blocks of the document when dropped on it.
  */
 export function CanvasWorkspace(props: CanvasWorkspaceProps) {
-  const { documentId, canEdit, initialScene, page, includedDrawingIds, onIncludeDrawing, onRemoveDrawing } = props;
-  const { includeSelectionRef, revealScreenRectRef, onPrint, onExportMarkdown } = props;
-  const workspaceRef = useRef<HTMLDivElement>(null);
+  const { documentId, canEdit, editor, tools, page, saveGuardRef, revealScreenRectRef } = props;
+  const [initialScene] = useState(() => openScene(props.initialScene));
+  const [link] = useState(() => createDocumentLink(editor, initialScene.elements));
+  const { store } = link;
+  const elements = useSyncExternalStore(store.subscribe, store.getElements);
+  const { tool } = useDrawingToolsState(tools);
+  const { workspaceRef, worldRef, viewportRef, zoom, ...viewport } = useViewport();
+  const { setViewport, toCanvasPoint, toClientPoint, panBy } = viewport;
   const pageRef = useRef<HTMLDivElement>(null);
-  const excalidrawAPIRef = useRef<ExcalidrawImperativeAPI | null>(null);
-  // Also kept as state: useHandleLibrary only starts once the API exists.
-  const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null);
-  const pagePositionRef = useRef<Point>(initialScene?.pagePosition ?? PAGE_ORIGIN);
-  const [pagePosition, setPagePosition] = useState<Point>(pagePositionRef.current);
-  const [viewport, setViewport] = useState<CanvasViewport>({ scrollX: 0, scrollY: 0, zoom: 1 });
-  // Coming back from libraries.excalidraw.com ("#addLibrary=…"): open in drawing mode, because the
-  // library sidebar that shows the installed items is hidden in writing (view) mode.
-  const [isDrawing, setIsDrawing] = useState(() => canEdit && parseLibraryTokensFromUrl() !== null);
-  const isDrawingRef = useRef(isDrawing);
-  isDrawingRef.current = isDrawing;
-  const [selection, setSelection] = useState<{ size: number; drawingId: string | null }>({ size: 0, drawingId: null });
-  const [isDropTargetActive, setIsDropTargetActive] = useState(false);
+
+  const pagePositionRef = useRef<Point>(initialScene.pagePosition);
+  const [pagePosition, setPagePosition] = useState<Point>(initialScene.pagePosition);
   const { isLocked, toggleLock } = usePageLock(documentId);
-  const { theme } = useTheme();
-  const viewportRef = useRef(viewport);
-  viewportRef.current = viewport;
+  const [saveStatus, setSaveStatus] = useState<CanvasSaveStatus>('saved');
+  const [editingDrawingId, setEditingDrawingId] = useState<string | null>(null);
+  const [blockDrag, setBlockDrag] = useState<BlockDrag | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
+  const [isSpacePressed, setIsSpacePressed] = useState(false);
 
-  // Installs libraries returned by libraries.excalidraw.com and persists the library in this browser.
-  useHandleLibrary({ excalidrawAPI, adapter: libraryStorageAdapter });
-  useEffect(() => nameWindowForLibraryReturns(), []);
+  const savedDocumentIdsRef = useRef<ReadonlySet<string> | null>(null);
+  savedDocumentIdsRef.current ??= elementIdsInHtml(props.initialContentHtml);
+  const onSceneSavedRef = useRef(props.onSceneSaved);
+  onSceneSavedRef.current = props.onSceneSaved;
 
-  // The page controls sit bottom-right; while Excalidraw's sidebar (library) is open they move left of
-  // it, so they never cover its footer ("Browse libraries").
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(0);
-  useLayoutEffect(() => {
-    const sidebar = isSidebarOpen ? workspaceRef.current?.querySelector<HTMLElement>('.excalidraw .sidebar') : null;
-    // offsetWidth is 0 in writing mode, where the sidebar is hidden with the rest of Excalidraw's UI.
-    setSidebarWidth(sidebar?.offsetWidth ?? 0);
-  }, [isSidebarOpen, isDrawing]);
-
-  const canvasAutosave = useCanvasAutosave(
-    documentId,
-    sceneFingerprint(
-      (initialScene?.elements ?? []) as unknown as SceneElement[],
-      Object.keys(initialScene?.files ?? {}),
-      pagePositionRef.current,
-    ),
-  );
-
-  const applyViewport = useCallback((nextViewport: CanvasViewport) => {
-    setViewport(nextViewport);
-    excalidrawAPIRef.current?.updateScene({
-      appState: {
-        scrollX: nextViewport.scrollX,
-        scrollY: nextViewport.scrollY,
-        zoom: { value: nextViewport.zoom as never },
+  const [saver] = useState(() =>
+    createCanvasSaver({
+      initialElements: initialScene.elements,
+      buildScene: (savedCanvasElements) => ({
+        version: SCENE_VERSION,
+        elements: elementsToSaveOnCanvas({
+          canvasElements: store.getElements(),
+          savedCanvasElements,
+          documentIds: link.getDocumentIds(),
+          savedDocumentIds: savedDocumentIdsRef.current!,
+        }),
+        pagePosition: pagePositionRef.current,
+      }),
+      save: async (scene) => {
+        await api.saveCanvas(documentId, scene);
+        onSceneSavedRef.current(scene);
       },
-    });
-  }, []);
-
-  const centerOnPage = useCallback(
-    (position: Point) => applyViewport(viewportCenteredOnPage(position, workspaceRef.current?.clientWidth ?? 1200)),
-    [applyViewport],
+      onStatusChange: setSaveStatus,
+    }),
   );
 
-  /** Saves drawings + page position together, so a reload restores the exact layout. */
-  const queueCurrentScene = useCallback(() => {
-    const excalidrawAPI = excalidrawAPIRef.current;
-    if (!canEdit || !excalidrawAPI) {
+  useEffect(() => link.connect(), [link]);
+  useEffect(() => {
+    if (!canEdit) {
       return;
     }
-    const elements = excalidrawAPI.getSceneElements();
-    const referencedFileIds = new Set(
-      elements.map((element) => (element as { fileId?: string | null }).fileId).filter(Boolean),
-    );
-    const files = Object.fromEntries(
-      Object.entries(excalidrawAPI.getFiles()).filter(([fileId]) => referencedFileIds.has(fileId)),
-    );
-    const scene: CanvasScene = {
-      elements: elements as unknown as Record<string, unknown>[],
-      files: files as unknown as CanvasScene['files'],
-      pagePosition: pagePositionRef.current,
+    const stopWatching = store.subscribe(saver.queue);
+    return () => {
+      stopWatching();
+      // Leaving the editor: the status bar is gone, so a failure has nowhere to be shown.
+      void saver.flush().catch(() => undefined);
     };
-    canvasAutosave.queueScene(scene, sceneFingerprint(elements, Object.keys(files), pagePositionRef.current));
-  }, [canEdit, canvasAutosave]);
+  }, [canEdit, saver, store]);
 
-  const updatePagePosition = useCallback((position: Point) => {
-    pagePositionRef.current = position;
-    setPagePosition(position);
+  // Not cleared on unmount: the document's last save, sent while leaving, still needs it.
+  useEffect(() => {
+    saveGuardRef.current = {
+      beforeDocumentSave: async (contentHtml) => {
+        const mustWait = mustDocumentWaitForCanvas({
+          canvasElements: store.getElements(),
+          savedCanvasElements: saver.getSavedElements(),
+          documentIds: elementIdsInHtml(contentHtml),
+          savedDocumentIds: savedDocumentIdsRef.current!,
+        });
+        if (mustWait) {
+          await saver.flush();
+        }
+      },
+      afterDocumentSave: (contentHtml) => {
+        const canvasIds = new Set(store.getElements().map(({ id }) => id));
+        savedDocumentIdsRef.current = elementIdsInHtml(contentHtml);
+        // Copies kept on the server while their document was not saved yet can go now.
+        const hasLeftovers = saver
+          .getSavedElements()
+          .some(({ id }) => savedDocumentIdsRef.current!.has(id) && !canvasIds.has(id));
+        if (hasLeftovers) {
+          saver.queue();
+        }
+      },
+    };
+  }, [saveGuardRef, saver, store]);
+
+  // Undo in the document can remove the drawing being edited.
+  useEffect(() => {
+    if (editingDrawingId === null) {
+      return;
+    }
+    const stopEditingRemovedDrawing = () => {
+      if (!findDrawing(editor.state.doc, editingDrawingId)) {
+        setEditingDrawingId(null);
+      }
+    };
+    editor.on('transaction', stopEditingRemovedDrawing);
+    return () => void editor.off('transaction', stopEditingRemovedDrawing);
+  }, [editor, editingDrawingId]);
+
+  const isOverPage = useCallback((clientX: number, clientY: number) => {
+    const bounds = pageRef.current?.getBoundingClientRect();
+    return (
+      !!bounds &&
+      clientX >= bounds.left &&
+      clientX <= bounds.right &&
+      clientY >= bounds.top &&
+      clientY <= bounds.bottom
+    );
   }, []);
 
-  /**
-   * Exports the canvas selection into the document. Elements are tagged with a drawing id (in
-   * Excalidraw's customData) so selecting them later offers "Remove from document".
-   */
-  const includeSelection = useCallback(
-    async (dropPoint?: DropPoint) => {
-      const excalidrawAPI = excalidrawAPIRef.current;
-      if (!excalidrawAPI) {
-        return;
-      }
-      const appState = excalidrawAPI.getAppState();
-      const elements = collectElementsForExport(excalidrawAPI.getSceneElements(), appState.selectedElementIds);
-      if (elements.length === 0) {
-        return;
-      }
-      const drawingId = sharedDrawingId(elements) ?? crypto.randomUUID();
-      const imageSource = await exportElementsAsImage(elements, appState, excalidrawAPI.getFiles());
+  /** Coordinates the elements will have in the document, so they stay where they are on screen. */
+  function toDrawingCoordinates(canvasElements: readonly DrawingElement[], frame: DrawingFrame | null) {
+    const bounds = combinedBounds(canvasElements);
+    if (!frame || !bounds) {
+      return canvasElements;
+    }
+    const { clientX, clientY } = toClientPoint(bounds);
+    const target = clientToDrawing(clientX, clientY, frame);
+    return translateElements(canvasElements, target.x - bounds.x, target.y - bounds.y);
+  }
 
-      const elementIds = new Set(elements.map((element) => element.id));
-      excalidrawAPI.updateScene({
-        elements: excalidrawAPI.getSceneElementsIncludingDeleted().map((element) =>
-          elementIds.has(element.id) && element.customData?.[INCLUDED_DRAWING_KEY] !== drawingId
-            ? newElementWith(element, { customData: { ...element.customData, [INCLUDED_DRAWING_KEY]: drawingId } })
-            : element,
-        ),
-        captureUpdate: CaptureUpdateAction.NEVER,
-      });
-      setSelection({ size: elements.length, drawingId });
-      onIncludeDrawing(imageSource, drawingId, dropPoint);
+  /** A shape drawn over the page belongs to the document: to the drawing being edited, if there is one. */
+  function placeNewElement(element: DrawingElement): boolean {
+    const center = toClientPoint(centerOf(element));
+    if (!isOverPage(center.clientX, center.clientY)) {
+      return false;
+    }
+    const editedBlock = pageRef.current?.querySelector(`[data-drawing-block="${editingDrawingId}"]`) ?? null;
+    const editedFrame = drawingFrameIn(editedBlock);
+    const drop = findDropPlace(editor, center.clientY, { canJoinDrawings: true });
+    const place =
+      editingDrawingId && editedFrame
+        ? { ...drop.place, drawingId: editingDrawingId, isExistingDrawing: true }
+        : drop.place;
+    link.addToDocument(toDrawingCoordinates([element], editedFrame ?? drop.frame), place);
+    setEditingDrawingId(place.drawingId);
+    return true;
+  }
+
+  function moveSelectionToDocument(clientY: number, movedElements: readonly DrawingElement[]) {
+    const { place, frame } = findDropPlace(editor, clientY, { canJoinDrawings: true });
+    link.moveToDocument(toDrawingCoordinates(movedElements, frame), place);
+  }
+
+  const surface = useDrawingSurface({
+    tools,
+    canEdit,
+    elements,
+    getElements: store.getElements,
+    commit: store.commit,
+    undo: store.undo,
+    redo: store.redo,
+    toSurfacePoint: toCanvasPoint,
+    getScale: () => viewportRef.current.zoom,
+    placeNewElement,
+    onMoveOver: ({ clientX, clientY }) =>
+      setDropIndicator(
+        isOverPage(clientX, clientY) ? findDropPlace(editor, clientY, { canJoinDrawings: true }).indicator : null,
+      ),
+    onMoveDrop: ({ clientX, clientY }, movedElements) => {
+      if (!isOverPage(clientX, clientY)) {
+        return false;
+      }
+      moveSelectionToDocument(clientY, movedElements);
+      return true;
     },
-    [onIncludeDrawing],
-  );
+    onMoveEnd: () => setDropIndicator(null),
+  });
 
-  useLayoutEffect(() => {
-    includeSelectionRef.current = includeSelection;
-    return () => {
-      includeSelectionRef.current = null;
+  function startBlockDrag(event: React.PointerEvent, drawingId: string, onClick: () => void) {
+    const frame = drawingFrameIn(event.currentTarget);
+    const drawing = findDrawing(editor.state.doc, drawingId);
+    if (!frame || !drawing) {
+      return;
+    }
+    const grabbedPoint = clientToDrawing(event.clientX, event.clientY, frame);
+    const pressedAt = { clientX: event.clientX, clientY: event.clientY };
+    const originAt = (pointerEvent: PointerEvent): Point => {
+      const point = toCanvasPoint(pointerEvent.clientX, pointerEvent.clientY);
+      return { x: point.x - grabbedPoint.x, y: point.y - grabbedPoint.y };
     };
-  }, [includeSelection, includeSelectionRef]);
+    const endDrag = () => {
+      setBlockDrag(null);
+      setDropIndicator(null);
+    };
+    let isDragging = false;
+    trackPointer(event.pointerId, {
+      onMove: (moveEvent) => {
+        isDragging ||= isDragBeyondThreshold(pressedAt, moveEvent);
+        if (!isDragging) {
+          return;
+        }
+        const { clientX, clientY } = moveEvent;
+        setBlockDrag({ drawingId, elements: drawing.elements, origin: originAt(moveEvent) });
+        setDropIndicator(
+          isOverPage(clientX, clientY) ? findDropPlace(editor, clientY, { canJoinDrawings: false }).indicator : null,
+        );
+      },
+      onEnd: (endEvent) => {
+        endDrag();
+        if (!isDragging) {
+          onClick();
+        } else if (isOverPage(endEvent.clientX, endEvent.clientY)) {
+          const { place } = findDropPlace(editor, endEvent.clientY, { canJoinDrawings: false });
+          moveDrawingBlock(editor, drawingId, place.blockIndex);
+        } else {
+          const origin = originAt(endEvent);
+          const canvasElements = translateElements(drawing.elements, origin.x, origin.y);
+          link.moveToCanvas(drawingId, canvasElements);
+          workspaceRef.current?.focus({ preventScroll: true });
+          surface.selectElements(canvasElements);
+        }
+      },
+      onCancel: endDrag,
+    });
+  }
+  const startBlockDragRef = useRef(startBlockDrag);
+  startBlockDragRef.current = startBlockDrag;
 
-  /**
-   * Pans the canvas vertically just enough to show a screen rectangle (the text cursor).
-   * Replaces the browser's own scrolling, which would shift the whole workspace instead.
-   */
-  const revealScreenRect = useCallback(
-    (rect: { top: number; bottom: number }) => {
-      const workspaceBounds = workspaceRef.current?.getBoundingClientRect();
-      if (!workspaceBounds) {
-        return;
-      }
-      const comfortMargin = 96;
-      let overflow = 0;
-      if (rect.bottom > workspaceBounds.bottom - comfortMargin) {
-        overflow = rect.bottom - (workspaceBounds.bottom - comfortMargin);
-      } else if (rect.top < workspaceBounds.top + comfortMargin) {
-        overflow = rect.top - (workspaceBounds.top + comfortMargin);
-      }
-      if (overflow !== 0) {
-        const current = viewportRef.current;
-        applyViewport({ ...current, scrollY: current.scrollY - overflow / current.zoom });
-      }
+  const editDrawing = useCallback(
+    (drawingId: string | null) => {
+      tools.selectTool('select');
+      setEditingDrawingId(drawingId);
     },
-    [applyViewport],
+    [tools],
+  );
+  const draggedDrawingId = blockDrag?.drawingId ?? null;
+  const drawingBlocks = useMemo<DrawingBlocks>(
+    () => ({
+      tools,
+      zoom,
+      editingDrawingId,
+      draggedDrawingId,
+      editDrawing,
+      startBlockDrag: (...dragArguments) => startBlockDragRef.current(...dragArguments),
+    }),
+    [tools, zoom, editingDrawingId, draggedDrawingId, editDrawing],
   );
 
+  const centerOnPage = useCallback(
+    (position: Point) => setViewport(viewportCenteredOnPage(position, workspaceRef.current?.clientWidth ?? 1200)),
+    [setViewport, workspaceRef],
+  );
+  // Start with the page centered, whatever position it was saved at.
+  useLayoutEffect(() => centerOnPage(pagePositionRef.current), [centerOnPage]);
+
+  // Registered by hand because React's wheel listeners are passive and could not stop the browser's own scroll.
+  const { navigateWithWheel } = viewport;
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    workspace?.addEventListener('wheel', navigateWithWheel, { passive: false });
+    return () => workspace?.removeEventListener('wheel', navigateWithWheel);
+  }, [navigateWithWheel, workspaceRef]);
+
+  // Picking a tool in the toolbar moves the keyboard to the canvas, so Esc and the shortcuts work.
+  useEffect(() => {
+    if (tool !== 'select' && !workspaceRef.current?.contains(document.activeElement?.closest('[data-drawing-editing]') ?? null)) {
+      workspaceRef.current?.focus({ preventScroll: true });
+    }
+  }, [tool, workspaceRef]);
+
+  // Replaces the browser's own scrolling, which would shift the whole workspace instead.
   useLayoutEffect(() => {
-    revealScreenRectRef.current = revealScreenRect;
+    revealScreenRectRef.current = (rect) => {
+      const bounds = workspaceRef.current?.getBoundingClientRect();
+      if (!bounds) {
+        return;
+      }
+      if (rect.bottom > bounds.bottom - CARET_MARGIN) {
+        panBy(0, bounds.bottom - CARET_MARGIN - rect.bottom);
+      } else if (rect.top < bounds.top + CARET_MARGIN) {
+        panBy(0, bounds.top + CARET_MARGIN - rect.top);
+      }
+    };
     return () => {
       revealScreenRectRef.current = null;
     };
-  }, [revealScreenRect, revealScreenRectRef]);
+  }, [panBy, revealScreenRectRef, workspaceRef]);
 
-  const isOverPage = useCallback((clientX: number, clientY: number) => {
-    const pageBounds = pageRef.current?.getBoundingClientRect();
-    return (
-      !!pageBounds &&
-      clientX >= pageBounds.left &&
-      clientX <= pageBounds.right &&
-      clientY >= pageBounds.top &&
-      clientY <= pageBounds.bottom
-    );
-  }, []);
+  function startPanning(event: React.PointerEvent) {
+    event.preventDefault();
+    let previous = { x: event.clientX, y: event.clientY };
+    workspaceRef.current?.setAttribute('data-panning', '');
+    const stopPanning = () => workspaceRef.current?.removeAttribute('data-panning');
+    trackPointer(event.pointerId, {
+      onMove: (moveEvent) => {
+        panBy(moveEvent.clientX - previous.x, moveEvent.clientY - previous.y);
+        previous = { x: moveEvent.clientX, y: moveEvent.clientY };
+      },
+      onEnd: stopPanning,
+      onCancel: stopPanning,
+    });
+  }
 
-  /** Dragging selected drawings and releasing them over the page includes them at that spot. */
-  const handleCanvasPointerUp = useCallback(
-    (excalidrawAPI: ExcalidrawImperativeAPI) =>
-      excalidrawAPI.onPointerUp((activeTool, pointerDownState, event) => {
-        setIsDropTargetActive(false);
-        const draggedSelection =
-          activeTool.type === 'selection' && pointerDownState.drag.hasOccurred && pointerDownState.hit.element;
-        if (!isDrawingRef.current || !draggedSelection || !isOverPage(event.clientX, event.clientY)) {
-          return;
-        }
-        excalidrawAPI.updateScene({
-          elements: restoreDraggedElements(
-            excalidrawAPI.getSceneElementsIncludingDeleted(),
-            pointerDownState.originalElements,
-          ),
-          captureUpdate: CaptureUpdateAction.NEVER,
-        });
-        // Read through the ref: this listener is registered once, so it must not capture a stale callback.
-        void includeSelectionRef.current?.({ clientX: event.clientX, clientY: event.clientY });
-      }),
-    [includeSelectionRef, isOverPage],
-  );
+  const isPanningTool = tool === 'hand' || isSpacePressed;
+  // Drawing over the page must not place the text cursor or select text.
+  const isPageInert = isPanningTool || tool !== 'select';
 
-  // Wheel over the page navigates the canvas, exactly like wheel over the drawings.
-  const pageLayerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const pageLayer = pageLayerRef.current;
-    const workspace = workspaceRef.current;
-    if (!pageLayer || !workspace) {
+  function handlePointerDown(event: React.PointerEvent) {
+    const isOnPage = isInsidePage(event.target);
+    if (tool === 'select' && editingDrawingId !== null) {
+      setEditingDrawingId(null);
+    }
+    if (event.button === 1) {
+      startPanning(event);
       return;
     }
-    function navigateCanvas(event: WheelEvent) {
+    if (isOnPage) {
+      surface.clearSelection();
+      return;
+    }
+    workspaceRef.current?.focus({ preventScroll: true });
+    if (event.button === 0 && (isPanningTool || !canEdit)) {
+      startPanning(event);
+      return;
+    }
+    surface.handlePointerDown(event);
+  }
+
+  function showHoverCursor(event: React.PointerEvent) {
+    if (tool === 'select' && canEdit && event.buttons === 0 && workspaceRef.current) {
+      const isOverElement = !isInsidePage(event.target) && surface.isOverElement(event);
+      workspaceRef.current.toggleAttribute('data-over-element', isOverElement);
+    }
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent) {
+    // Keys pressed in the page belong to the text editor.
+    if (event.target !== workspaceRef.current) {
+      return;
+    }
+    if (event.key === ' ') {
       event.preventDefault();
-      const current = viewportRef.current;
-      if (event.ctrlKey || event.metaKey) {
-        const workspaceBounds = workspace!.getBoundingClientRect();
-        const pointerX = event.clientX - workspaceBounds.left;
-        const pointerY = event.clientY - workspaceBounds.top;
-        const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * (1 - event.deltaY * 0.002)));
-        // Keep the point under the pointer fixed while zooming.
-        applyViewport({
-          zoom: nextZoom,
-          scrollX: pointerX / nextZoom - (pointerX / current.zoom - current.scrollX),
-          scrollY: pointerY / nextZoom - (pointerY / current.zoom - current.scrollY),
-        });
-        return;
-      }
-      const horizontalDelta = event.shiftKey ? event.deltaY : event.deltaX;
-      const verticalDelta = event.shiftKey ? 0 : event.deltaY;
-      applyViewport({
-        ...current,
-        scrollX: current.scrollX - horizontalDelta / current.zoom,
-        scrollY: current.scrollY - verticalDelta / current.zoom,
-      });
-    }
-    pageLayer.addEventListener('wheel', navigateCanvas, { passive: false });
-    return () => pageLayer.removeEventListener('wheel', navigateCanvas);
-  }, [applyViewport]);
-
-  // Esc leaves drawing mode once nothing is selected (Excalidraw uses the first Esc to deselect).
-  useEffect(() => {
-    const workspace = workspaceRef.current;
-    if (!workspace || !isDrawing) {
+      setIsSpacePressed(true);
       return;
     }
-    function leaveDrawingOnEscape(event: KeyboardEvent) {
-      const appState = excalidrawAPIRef.current?.getAppState();
-      const hasSelection = Object.values(appState?.selectedElementIds ?? {}).some(Boolean);
-      if (event.key === 'Escape' && !hasSelection && !appState?.editingTextElement) {
-        setIsDrawing(false);
-      }
-    }
-    workspace.addEventListener('keydown', leaveDrawingOnEscape, true);
-    return () => workspace.removeEventListener('keydown', leaveDrawingOnEscape, true);
-  }, [isDrawing]);
+    surface.handleKeyDown(event);
+  }
 
-  function startPageDrag(event: React.PointerEvent<HTMLButtonElement>) {
-    if (isLocked || !canEdit) {
+  function updatePagePosition(position: Point) {
+    pagePositionRef.current = position;
+    setPagePosition(position);
+  }
+
+  function startPageDrag(event: React.PointerEvent) {
+    if (isLocked || event.button !== 0) {
       return;
     }
     event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
-    const dragStart = { x: event.clientX, y: event.clientY };
+    event.stopPropagation();
+    const pressedAt = { x: event.clientX, y: event.clientY };
     const positionAtStart = pagePositionRef.current;
-
-    function onPointerMove(moveEvent: PointerEvent) {
-      updatePagePosition(
-        movePage(positionAtStart, { x: moveEvent.clientX - dragStart.x, y: moveEvent.clientY - dragStart.y }, viewportRef.current.zoom),
-      );
-    }
-    function onPointerUp() {
-      handle.removeEventListener('pointermove', onPointerMove);
-      handle.removeEventListener('pointerup', onPointerUp);
-      queueCurrentScene();
-    }
-    handle.addEventListener('pointermove', onPointerMove);
-    handle.addEventListener('pointerup', onPointerUp);
+    trackPointer(event.pointerId, {
+      onMove: (moveEvent) => {
+        const distance = { x: moveEvent.clientX - pressedAt.x, y: moveEvent.clientY - pressedAt.y };
+        updatePagePosition(movePage(positionAtStart, distance, viewportRef.current.zoom));
+      },
+      onEnd: saver.queue,
+      onCancel: () => updatePagePosition(positionAtStart),
+    });
   }
 
   /** Editors move the page back to its original spot; viewers just recenter on the saved layout. */
   function resetPagePosition() {
-    if (!canEdit) {
-      centerOnPage(pagePositionRef.current);
-      return;
+    const hasMoved = pagePositionRef.current.x !== PAGE_ORIGIN.x || pagePositionRef.current.y !== PAGE_ORIGIN.y;
+    if (canEdit && hasMoved) {
+      updatePagePosition(PAGE_ORIGIN);
+      saver.queue();
     }
-    updatePagePosition(PAGE_ORIGIN);
-    centerOnPage(PAGE_ORIGIN);
-    queueCurrentScene();
+    centerOnPage(pagePositionRef.current);
   }
 
-  const pagePlacement = pageScreenTransform(pagePosition, viewport);
-  const isSelectionIncluded = selection.drawingId !== null && includedDrawingIds.has(selection.drawingId);
-
   return (
-    <div
-      ref={workspaceRef}
-      data-drawing={isDrawing}
-      className="canvas-grid canvas-workspace relative isolate flex-1 overflow-clip"
-      style={gridBackgroundStyle(viewport)}
-    >
-      <Excalidraw
-        excalidrawAPI={(excalidrawAPI) => {
-          excalidrawAPIRef.current = excalidrawAPI;
-          setExcalidrawAPI(excalidrawAPI);
-          handleCanvasPointerUp(excalidrawAPI);
-          // Start with the page centered, whatever position it was saved at.
-          requestAnimationFrame(() => centerOnPage(pagePositionRef.current));
-        }}
-        initialData={{
-          elements: (initialScene?.elements ?? []) as never,
-          files: (initialScene?.files ?? {}) as never,
-          appState: { viewBackgroundColor: 'transparent', currentItemFontFamily: 1 },
-        }}
-        viewModeEnabled={!canEdit || !isDrawing}
-        // Controlled by the app's theme toggle (Excalidraw then hides its own toggle). Drawings included
-        // in the document are still exported in light colors (see export-drawing.ts).
-        theme={theme}
-        onScrollChange={(scrollX, scrollY, zoom) => setViewport({ scrollX, scrollY, zoom: zoom.value })}
-        onPointerUpdate={({ pointer, button }) => {
-          const appState = excalidrawAPIRef.current?.getAppState();
-          const workspaceBounds = workspaceRef.current?.getBoundingClientRect();
-          if (!appState || !workspaceBounds) {
-            return;
-          }
-          const isDraggingSelection = button === 'down' && appState.selectedElementsAreBeingDragged;
-          const clientX = workspaceBounds.left + (pointer.x + appState.scrollX) * appState.zoom.value;
-          const clientY = workspaceBounds.top + (pointer.y + appState.scrollY) * appState.zoom.value;
-          const shouldHighlight = isDraggingSelection && isOverPage(clientX, clientY);
-          setIsDropTargetActive((wasActive) => (wasActive === shouldHighlight ? wasActive : shouldHighlight));
-        }}
-        onChange={(elements, appState) => {
-          setIsSidebarOpen(appState.openSidebar !== null);
-          const selectedElements = collectElementsForExport(elements, appState.selectedElementIds);
-          const nextSelection = { size: selectedElements.length, drawingId: sharedDrawingId(selectedElements) };
-          setSelection((previous) =>
-            previous.size === nextSelection.size && previous.drawingId === nextSelection.drawingId ? previous : nextSelection,
-          );
-          queueCurrentScene();
-        }}
-        UIOptions={{
-          canvasActions: {
-            changeViewBackgroundColor: false,
-            clearCanvas: canEdit,
-            export: false,
-            loadScene: false,
-            saveAsImage: false,
-            saveToActiveFile: false,
-            toggleTheme: false,
-          },
-        }}
-      />
-
-      {/* z-index 3: above Excalidraw's canvases (1–2), below its toolbars and menus (4+). */}
+    <div className="canvas-workspace relative isolate flex flex-1 overflow-clip">
       <div
-        ref={pageLayerRef}
-        className="pointer-events-none absolute inset-0 z-3 overflow-clip"
-        // Clicking the page means "back to writing".
-        onPointerDown={() => isDrawing && setIsDrawing(false)}
+        ref={workspaceRef}
+        role="group"
+        aria-label="Canvas"
+        tabIndex={0}
+        data-tool={isSpacePressed ? 'hand' : tool}
+        className="canvas-surface canvas-grid relative flex-1 overflow-clip outline-none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={showHoverCursor}
+        // Keeps the browser from selecting the page's text while dragging on the canvas.
+        onMouseDown={(event) =>
+          !isInsidePage(event.target) && !(event.target instanceof HTMLTextAreaElement) && event.preventDefault()
+        }
+        onDoubleClick={(event) => !isInsidePage(event.target) && surface.handleDoubleClick(event)}
+        onKeyDown={handleKeyDown}
+        onKeyUp={(event) => event.key === ' ' && setIsSpacePressed(false)}
+        onBlur={() => setIsSpacePressed(false)}
       >
-        <div
-          ref={pageRef}
-          className="canvas-page pointer-events-auto absolute left-0 top-0"
-          style={{
-            width: PAGE_WIDTH,
-            transform: `translate(${pagePlacement.left}px, ${pagePlacement.top}px) scale(${pagePlacement.scale})`,
-            transformOrigin: '0 0',
-          }}
-        >
-          {canEdit && (
-            <button
-              type="button"
-              onPointerDown={startPageDrag}
-              disabled={isLocked}
-              title={isLocked ? 'Page position is locked' : 'Drag to move the page on the canvas'}
-              className={
-                'print-hidden mb-1 flex w-full items-center justify-center rounded-t-md py-1 text-xs text-ink-faint ' +
-                (isLocked ? 'cursor-not-allowed' : 'cursor-grab hover:bg-sheet/70 hover:text-ink-muted active:cursor-grabbing')
-              }
+        <div ref={worldRef} className="canvas-world">
+          <ElementsLayer surface={surface} elements={elements} />
+          <div
+            ref={pageRef}
+            data-inert={isPageInert || undefined}
+            className="canvas-page absolute left-0 top-0"
+            style={{ width: PAGE_WIDTH, transform: `translate(${pagePosition.x}px, ${pagePosition.y}px)` }}
+          >
+            {canEdit && (
+              <button
+                type="button"
+                onPointerDown={startPageDrag}
+                disabled={isLocked}
+                title={isLocked ? 'Page position is locked' : 'Drag to move the page on the canvas'}
+                className={
+                  'print-hidden mb-1 flex w-full items-center justify-center rounded-t-md py-1 text-xs text-ink-faint ' +
+                  (isLocked ? 'cursor-not-allowed' : 'cursor-grab hover:bg-sheet/70 hover:text-ink-muted active:cursor-grabbing')
+                }
+              >
+                {isLocked ? 'Page locked' : '⠿ Drag to move page'}
+              </button>
+            )}
+            <DrawingBlocksContext.Provider value={drawingBlocks}>{page}</DrawingBlocksContext.Provider>
+          </div>
+          {blockDrag && (
+            <svg
+              className="drawing-layer drawing-drag-layer"
+              aria-hidden="true"
+              style={{ transform: `translate(${blockDrag.origin.x}px, ${blockDrag.origin.y}px)` }}
             >
-              {isLocked ? 'Page locked' : '⠿ Drag to move page'}
-            </button>
+              {blockDrag.elements.map((element) => (
+                <ElementView key={element.id} element={element} />
+              ))}
+            </svg>
           )}
-          <div className={isDropTargetActive ? 'rounded-sm ring-4 ring-primary/60 ring-offset-2' : undefined}>{page}</div>
-          {isDropTargetActive && (
-            <p className="print-hidden mt-2 text-center text-sm font-medium text-primary">Release to include in the document</p>
+          <InteractionLayer surface={surface} elements={elements} scale={zoom} />
+          {surface.editedText && (
+            <DrawingTextEditor
+              key={surface.editedText.element.id}
+              element={surface.editedText.element}
+              onFinish={surface.finishTextEditing}
+            />
           )}
         </div>
+        {dropIndicator && <DropIndicatorView indicator={dropIndicator} workspace={workspaceRef.current} />}
       </div>
 
+      <CanvasZoomControls
+        zoom={zoom}
+        onZoom={viewport.zoomTo}
+        history={
+          canEdit ? { canUndo: store.canUndo(), canRedo: store.canRedo(), onUndo: store.undo, onRedo: store.redo } : null
+        }
+      />
       <CanvasControls
         isLocked={isLocked}
         canEdit={canEdit}
-        isDrawing={isDrawing}
-        canvasSaveStatus={canvasAutosave.status}
-        rightOffset={sidebarWidth}
-        onToggleDrawing={() => setIsDrawing((wasDrawing) => !wasDrawing)}
+        canvasSaveStatus={saveStatus}
         onToggleLock={toggleLock}
         onResetPosition={resetPagePosition}
-        onPrint={onPrint}
-        onExportMarkdown={onExportMarkdown}
+        onPrint={props.onPrint}
+        onExportMarkdown={props.onExportMarkdown}
       />
-      {canEdit && isDrawing && selection.size > 0 && (
-        <IncludeDrawingChip
-          isIncluded={isSelectionIncluded}
-          onInclude={() => void includeSelection()}
-          onRemove={() => selection.drawingId && onRemoveDrawing(selection.drawingId)}
-        />
-      )}
     </div>
+  );
+}
+
+function DropIndicatorView({ indicator, workspace }: { indicator: DropIndicator; workspace: HTMLElement | null }) {
+  const bounds = workspace?.getBoundingClientRect();
+  const position = { left: indicator.left - (bounds?.left ?? 0), top: indicator.top - (bounds?.top ?? 0) };
+  return indicator.height === 0 ? (
+    <div className="drop-line" style={{ ...position, width: indicator.width }} />
+  ) : (
+    <div className="drop-outline" style={{ ...position, width: indicator.width, height: indicator.height }} />
   );
 }

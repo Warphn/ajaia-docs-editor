@@ -16,6 +16,8 @@ export interface TransferReference {
   place: DocumentPlace;
   /** The moved elements in document coordinates. */
   documentElements: readonly DrawingElement[];
+  /** The same elements in canvas coordinates. */
+  canvasElements: readonly DrawingElement[];
 }
 
 interface ElementChange {

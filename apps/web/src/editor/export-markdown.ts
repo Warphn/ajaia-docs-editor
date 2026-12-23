@@ -1,4 +1,7 @@
 import TurndownService from 'turndown';
+import { drawingToDataUrl } from '../drawing/export-svg';
+import { describeDrawing } from '../drawing/model/describe-drawing';
+import { parseDrawingElements } from '../drawing/model/parse-elements';
 
 const FALLBACK_FILE_NAME = 'Untitled document';
 // Characters Windows, macOS or Linux reject in file names, plus control characters.
@@ -74,6 +77,22 @@ export function documentHtmlToMarkdown(html: string): string {
   return converter.turndown(html).trim();
 }
 
+/** Markdown has no drawings, so they leave as pictures inside the file. */
+export async function replaceDrawingsWithImages(html: string): Promise<string> {
+  const parsedDocument = new DOMParser().parseFromString(html, 'text/html');
+  const blocks = [...parsedDocument.querySelectorAll('div[data-type="drawing"]')];
+  await Promise.all(
+    blocks.map(async (block) => {
+      const elements = parseDrawingElements(block.getAttribute('data-drawing'));
+      const image = parsedDocument.createElement('img');
+      image.alt = describeDrawing(elements);
+      image.src = await drawingToDataUrl(elements);
+      block.replaceWith(image);
+    }),
+  );
+  return parsedDocument.body.innerHTML;
+}
+
 /** A safe "<title>.md" file name for the download. */
 export function markdownFileName(documentTitle: string): string {
   const safeTitle = documentTitle.replace(INVALID_FILE_NAME_CHARACTERS, ' ').replace(/\s+/g, ' ').trim();
@@ -81,8 +100,9 @@ export function markdownFileName(documentTitle: string): string {
 }
 
 /** Downloads the document as a Markdown file, built from what is currently in the editor. */
-export function downloadMarkdown(documentTitle: string, html: string) {
-  const markdownFile = new Blob([`${documentHtmlToMarkdown(html)}\n`], { type: 'text/markdown;charset=utf-8' });
+export async function downloadMarkdown(documentTitle: string, html: string) {
+  const markdown = documentHtmlToMarkdown(await replaceDrawingsWithImages(html));
+  const markdownFile = new Blob([`${markdown}\n`], { type: 'text/markdown;charset=utf-8' });
   const downloadUrl = URL.createObjectURL(markdownFile);
   const downloadLink = document.createElement('a');
   downloadLink.href = downloadUrl;

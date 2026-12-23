@@ -7,6 +7,7 @@ export const PAGE_FORMAT_MM = { width: 210, height: 297, margin: 25 } as const;
 const PIXELS_PER_MILLIMETER = 96 / 25.4;
 
 export const PAGE_WIDTH_PX = PAGE_FORMAT_MM.width * PIXELS_PER_MILLIMETER;
+export const PAGE_CONTENT_WIDTH_PX = (PAGE_FORMAT_MM.width - 2 * PAGE_FORMAT_MM.margin) * PIXELS_PER_MILLIMETER;
 export const PAGE_CONTENT_HEIGHT_MM = PAGE_FORMAT_MM.height - 2 * PAGE_FORMAT_MM.margin;
 export const PAGE_CONTENT_HEIGHT_PX = PAGE_CONTENT_HEIGHT_MM * PIXELS_PER_MILLIMETER;
 

@@ -1,0 +1,159 @@
+import {
+  ArrowUpRight,
+  Circle,
+  Diamond,
+  Eraser,
+  Hand,
+  Minus,
+  MousePointer2,
+  Pencil,
+  Square,
+  Type,
+  type LucideIcon,
+} from 'lucide-react';
+import { Divider, ToolbarButton } from '../components/ToolbarButton';
+import { DRAWING_TOOLS, TOOL_SHORTCUTS, useDrawingToolsState, type DrawingTool, type DrawingTools } from './drawing-tools';
+import { COLOR_LABELS, themeColor } from './model/palette';
+import { DRAWING_COLORS, type DrawingStyle, type PaintColor } from './model/types';
+
+const TOOL_BUTTONS: Record<DrawingTool, { icon: LucideIcon; label: string }> = {
+  select: { icon: MousePointer2, label: 'Select' },
+  hand: { icon: Hand, label: 'Move around' },
+  rectangle: { icon: Square, label: 'Rectangle' },
+  diamond: { icon: Diamond, label: 'Diamond' },
+  ellipse: { icon: Circle, label: 'Ellipse' },
+  arrow: { icon: ArrowUpRight, label: 'Arrow' },
+  line: { icon: Minus, label: 'Line' },
+  pencil: { icon: Pencil, label: 'Draw freehand' },
+  text: { icon: Type, label: 'Text' },
+  eraser: { icon: Eraser, label: 'Eraser' },
+};
+const TOOLS_WITHOUT_STYLE: ReadonlySet<DrawingTool> = new Set(['select', 'hand', 'eraser']);
+const STROKE_WIDTHS = [
+  { width: 1, label: 'Thin' },
+  { width: 2, label: 'Medium' },
+  { width: 4, label: 'Thick' },
+];
+
+/** Drawing tools, next to the text formatting. */
+export function DrawingToolButtons({ tools }: { tools: DrawingTools }) {
+  const { tool: activeTool } = useDrawingToolsState(tools);
+  return (
+    <div role="group" aria-label="Drawing tools" className="flex items-center gap-0.5">
+      {DRAWING_TOOLS.map((tool) => (
+        <ToolbarButton
+          key={tool}
+          icon={TOOL_BUTTONS[tool].icon}
+          label={`${TOOL_BUTTONS[tool].label} (${TOOL_SHORTCUTS[tool]})`}
+          isActive={tool === activeTool}
+          onClick={() => tools.selectTool(tool)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Style to show in the toolbar, or null while the user is writing. */
+export function useActiveDrawingStyle(tools: DrawingTools): DrawingStyle | null {
+  const { tool, style, selectionStyle } = useDrawingToolsState(tools);
+  return selectionStyle ?? (TOOLS_WITHOUT_STYLE.has(tool) ? null : style);
+}
+
+function ColorButton({ color, role, isActive, onClick }: {
+  color: PaintColor;
+  role: 'stroke' | 'fill';
+  isActive: boolean;
+  onClick: () => void;
+}) {
+  const name = color === 'none' ? 'No' : COLOR_LABELS[color];
+  const label = `${name} ${role === 'stroke' ? 'line' : 'background'}`;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={isActive}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={
+        'inline-flex h-7 w-7 items-center justify-center rounded-md border-2 ' +
+        (isActive ? 'border-primary' : 'border-transparent hover:border-line')
+      }
+    >
+      <span
+        aria-hidden="true"
+        className={'h-4.5 w-4.5 rounded-sm border border-line-strong ' + (color === 'none' ? 'drawing-no-fill' : '')}
+        style={color === 'none' ? undefined : { background: themeColor(color, role) }}
+      />
+    </button>
+  );
+}
+
+/** Colors and stroke of the next element or of the selection. Takes the place of the text formatting. */
+export function DrawingStyleControls({ tools, style }: { tools: DrawingTools; style: DrawingStyle }) {
+  return (
+    <div role="group" aria-label="Drawing style" className="flex flex-wrap items-center gap-0.5">
+      <span className="px-1 text-xs text-ink-faint">Line</span>
+      {DRAWING_COLORS.map((color) => (
+        <ColorButton
+          key={color}
+          color={color}
+          role="stroke"
+          isActive={style.stroke === color}
+          onClick={() => tools.applyStyle({ stroke: color })}
+        />
+      ))}
+      <Divider />
+      <span className="px-1 text-xs text-ink-faint">Background</span>
+      {(['none', ...DRAWING_COLORS] as const).map((color) => (
+        <ColorButton
+          key={color}
+          color={color}
+          role="fill"
+          isActive={style.fill === color}
+          onClick={() => tools.applyStyle({ fill: color })}
+        />
+      ))}
+      <Divider />
+      {STROKE_WIDTHS.map(({ width, label }) => (
+        <StrokeButton
+          key={width}
+          label={`${label} line`}
+          isActive={style.strokeWidth === width}
+          onClick={() => tools.applyStyle({ strokeWidth: width })}
+        >
+          <line x1="3" y1="9" x2="15" y2="9" strokeWidth={width} />
+        </StrokeButton>
+      ))}
+      <StrokeButton label="Dashed line" isActive={style.dashed} onClick={() => tools.applyStyle({ dashed: !style.dashed })}>
+        <line x1="2" y1="9" x2="16" y2="9" strokeWidth={2} strokeDasharray="3 3" />
+      </StrokeButton>
+    </div>
+  );
+}
+
+function StrokeButton({ label, isActive, onClick, children }: {
+  label: string;
+  isActive: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={isActive}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={
+        'inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ' +
+        (isActive ? 'bg-primary-soft text-primary' : 'text-ink-muted hover:bg-canvas hover:text-ink')
+      }
+    >
+      <svg width="18" height="18" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+        {children}
+      </svg>
+    </button>
+  );
+}
