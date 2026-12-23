@@ -1,13 +1,8 @@
-# Render Blueprint: one free Postgres database and one free web service that serves
-# both the API and the built React app. Deploy with: Render dashboard → New → Blueprint.
-databases:
-  - name: ajaia-docs-db
-    plan: free
-    databaseName: ajaia_docs
-    user: ajaia
-
+# Render Blueprint: one free web service that serves both the API and the built React app.
+# The database is external (Neon free plan), because Render's free Postgres expires after 30 days.
 services:
   - type: web
+    # Render matches services by name: keep it, or the live service stops being managed by this file.
     name: ajaia-docs
     runtime: node
     plan: free
@@ -22,9 +17,8 @@ services:
         value: "22"
       - key: JWT_SECRET
         generateValue: true
+      # Neon connection string, set in the Render dashboard (never committed).
       - key: DATABASE_URL
-        fromDatabase:
-          name: ajaia-docs-db
-          property: connectionString
+        sync: false
       - key: SEED_DEMO_DATA
         value: "true"

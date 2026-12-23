@@ -26,10 +26,17 @@ export interface DatabaseOptions {
 // Resolves to apps/api/drizzle both from src/db (tsx) and dist/db (compiled).
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
+/** Closes unused connections before Neon suspends an idle database (5 minutes) and drops them itself. */
+const IDLE_CONNECTION_TIMEOUT_SECONDS = 60;
+
 /** Opens the database and applies pending migrations. */
 export async function connectDatabase(options: DatabaseOptions): Promise<DatabaseConnection> {
   if (options.databaseUrl) {
-    const sql = postgres(options.databaseUrl, { max: 5, onnotice: () => {} });
+    const sql = postgres(options.databaseUrl, {
+      max: 5,
+      idle_timeout: IDLE_CONNECTION_TIMEOUT_SECONDS,
+      onnotice: () => {},
+    });
     const db = drizzlePostgres(sql, { schema });
     await migratePostgres(db, { migrationsFolder: MIGRATIONS_FOLDER });
     return { db: db as unknown as Database, close: () => sql.end() };
