@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Point } from '../drawing/model/types';
-import { canvasToScreen, gridBackgroundStyle, screenToCanvas, zoomAround, type CanvasViewport } from './page-geometry';
+import { canvasToScreen, gridBackgroundStyle, pinchViewport, screenToCanvas, zoomAround, type CanvasViewport } from './page-geometry';
 
 /** Largest wheel step taken into account: a mouse notch should not zoom ten times more than a pinch. */
 const MAX_ZOOM_STEP = 40;
@@ -85,6 +85,16 @@ export function useViewport() {
     [panBy, setViewport, toWorkspacePoint],
   );
 
+  /** Two fingers moved between these positions, in window coordinates. */
+  const pinch = useCallback(
+    (previous: readonly [Point, Point], next: readonly [Point, Point]) => {
+      const toWorkspacePair = ([first, second]: readonly [Point, Point]) =>
+        [toWorkspacePoint(first.x, first.y), toWorkspacePoint(second.x, second.y)] as const;
+      setViewport(pinchViewport(viewportRef.current, toWorkspacePair(previous), toWorkspacePair(next)));
+    },
+    [setViewport, toWorkspacePoint],
+  );
+
   return {
     workspaceRef,
     worldRef,
@@ -96,5 +106,6 @@ export function useViewport() {
     panBy,
     zoomTo,
     navigateWithWheel,
+    pinch,
   };
 }

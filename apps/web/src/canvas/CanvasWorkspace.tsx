@@ -1,55 +1,47 @@
 import type { Editor } from '@tiptap/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { api } from '../api/client';
-import type { StoredCanvasScene } from '../api/types';
-import { convertLegacyScene } from '../drawing/legacy/convert-legacy-scene';
+import type { CanvasSnapshot } from '../api/types';
 import type { DrawingTools } from '../drawing/drawing-tools';
 import { useDrawingToolsState } from '../drawing/drawing-tools';
 import { DrawingTextEditor } from '../drawing/DrawingTextEditor';
 import { ElementView } from '../drawing/ElementView';
 import { centerOf, combinedBounds } from '../drawing/model/geometry';
-import { elementsToSaveOnCanvas, mustDocumentWaitForCanvas } from '../drawing/model/save-safety';
 import { translateElements } from '../drawing/model/transform';
-import { SCENE_VERSION, type DrawingElement, type DrawingScene, type Point } from '../drawing/model/types';
+import type { DrawingElement, Point } from '../drawing/model/types';
 import { isDragBeyondThreshold, trackPointer } from '../drawing/pointer-gesture';
 import { ElementsLayer, InteractionLayer } from '../drawing/SurfaceLayers';
 import { useDrawingSurface } from '../drawing/use-drawing-surface';
-import { elementIdsInHtml, findDrawing, moveDrawingBlock } from '../editor/drawing/document-drawings';
-import { createDocumentLink } from '../editor/drawing/document-link';
+import { findDrawing, moveDrawingBlock } from '../editor/drawing/document-drawings';
 import { DrawingBlocksContext, type DrawingBlocks } from '../editor/drawing/drawing-blocks-context';
 import { clientToDrawing, drawingFrameIn, type DrawingFrame } from '../editor/drawing/drawing-frame';
 import { findDropPlace, type DropIndicator } from '../editor/drawing/drop-place';
-import { createCanvasSaver, type CanvasSaveStatus } from './canvas-saver';
+import { createCanvasSession, type CanvasSession } from './canvas-session';
 import { CanvasControls } from './CanvasControls';
 import { CanvasZoomControls } from './CanvasZoomControls';
 import { movePage, PAGE_ORIGIN, PAGE_WIDTH, viewportCenteredOnPage } from './page-geometry';
 import { usePageLock } from './use-page-lock';
+import { usePinchZoom } from './use-pinch-zoom';
 import { useViewport } from './use-viewport';
 
 /** Space kept between the text cursor and the edges of the workspace. */
 const CARET_MARGIN = 96;
-
-/** How the document's autosave cooperates with the canvas, so moved drawings are never lost. */
-export interface CanvasSaveGuard {
-  /** Resolves once the document may be saved without elements that moved to the canvas. */
-  beforeDocumentSave: (contentHtml: string) => Promise<void>;
-  afterDocumentSave: (contentHtml: string) => void;
-}
 
 export interface CanvasWorkspaceProps {
   documentId: string;
   canEdit: boolean;
   editor: Editor;
   tools: DrawingTools;
-  initialScene: StoredCanvasScene | null;
+  /** The canvas as it was loaded. */
+  snapshot: CanvasSnapshot;
   /** Content of the document when it was opened. */
   initialContentHtml: string;
   /** The document sheet (editor), placed on the canvas at the page position. */
   page: ReactNode;
-  saveGuardRef: React.RefObject<CanvasSaveGuard | null>;
+  /** Owned by the editor page, because the session outlives this component. */
+  sessionRef: React.RefObject<CanvasSession | null>;
   /** Lets the editor pan the canvas so the text cursor stays visible while typing. */
   revealScreenRectRef: React.RefObject<((rect: { top: number; bottom: number }) => void) | null>;
-  onSceneSaved: (scene: DrawingScene) => void;
+  onConflict: () => void;
   onPrint: () => void;
   onExportMarkdown: () => void;
 }
@@ -61,13 +53,6 @@ interface BlockDrag {
   origin: Point;
 }
 
-function openScene(scene: StoredCanvasScene | null): DrawingScene {
-  if (!scene) {
-    return { version: SCENE_VERSION, elements: [], pagePosition: PAGE_ORIGIN };
-  }
-  return 'version' in scene ? scene : convertLegacyScene(scene);
-}
-
 const isInsidePage = (target: EventTarget) => target instanceof Element && target.closest('.canvas-page') !== null;
 
 /**
@@ -75,9 +60,15 @@ const isInsidePage = (target: EventTarget) => target instanceof Element && targe
  * moving layer: drawings live around the page, and become blocks of the document when dropped on it.
  */
 export function CanvasWorkspace(props: CanvasWorkspaceProps) {
-  const { documentId, canEdit, editor, tools, page, saveGuardRef, revealScreenRectRef } = props;
-  const [initialScene] = useState(() => openScene(props.initialScene));
-  const [link] = useState(() => createDocumentLink(editor, initialScene.elements));
+  const { documentId, canEdit, editor, tools, page, sessionRef, revealScreenRectRef } = props;
+  const [session] = useState(() => {
+    if (sessionRef.current?.editor !== editor) {
+      const { snapshot, initialContentHtml: contentHtml, onConflict } = props;
+      sessionRef.current = createCanvasSession({ editor, documentId, canEdit, snapshot, contentHtml, onConflict });
+    }
+    return sessionRef.current;
+  });
+  const { link, saver } = session;
   const { store } = link;
   const elements = useSyncExternalStore(store.subscribe, store.getElements);
   const { tool } = useDrawingToolsState(tools);
@@ -85,53 +76,16 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
   const { setViewport, toCanvasPoint, toClientPoint, panBy } = viewport;
   const pageRef = useRef<HTMLDivElement>(null);
 
-  const pagePositionRef = useRef<Point>(initialScene.pagePosition);
-  const [pagePosition, setPagePosition] = useState<Point>(initialScene.pagePosition);
+  const [pagePosition, setPagePosition] = useState<Point>(session.getPagePosition);
   const { isLocked, toggleLock } = usePageLock(documentId);
-  const [saveStatus, setSaveStatus] = useState<CanvasSaveStatus>('saved');
+  const saveStatus = useSyncExternalStore(session.subscribeToSaveStatus, session.getSaveStatus);
   const [editingDrawingId, setEditingDrawingId] = useState<string | null>(null);
   const [blockDrag, setBlockDrag] = useState<BlockDrag | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
 
-  const savedDocumentIdsRef = useRef<ReadonlySet<string> | null>(null);
-  savedDocumentIdsRef.current ??= elementIdsInHtml(props.initialContentHtml);
-  const onSceneSavedRef = useRef(props.onSceneSaved);
-  onSceneSavedRef.current = props.onSceneSaved;
-
-  const [saver] = useState(() =>
-    createCanvasSaver({
-      initialElements: initialScene.elements,
-      buildScene: (savedCanvasElements) => ({
-        version: SCENE_VERSION,
-        elements: elementsToSaveOnCanvas({
-          canvasElements: store.getElements(),
-          savedCanvasElements,
-          documentIds: link.getDocumentIds(),
-          savedDocumentIds: savedDocumentIdsRef.current!,
-        }),
-        pagePosition: pagePositionRef.current,
-      }),
-      save: async (scene) => {
-        await api.saveCanvas(documentId, scene);
-        onSceneSavedRef.current(scene);
-      },
-      onStatusChange: setSaveStatus,
-    }),
-  );
-
-  useEffect(() => link.connect(), [link]);
-  useEffect(() => {
-    if (!canEdit) {
-      return;
-    }
-    const stopWatching = store.subscribe(saver.queue);
-    return () => {
-      stopWatching();
-      // Leaving the editor: the status bar is gone, so a failure has nowhere to be shown.
-      void saver.flush().catch(() => undefined);
-    };
-  }, [canEdit, saver, store]);
+  // Leaving the canvas: save now instead of waiting, once a text being typed has been added to it.
+  useEffect(() => () => void window.setTimeout(() => void saver.flush().catch(() => undefined)), [saver]);
 
   // Warn before closing the tab while drawings are not yet stored, as the document does for its text.
   useEffect(() => {
@@ -143,34 +97,6 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     window.addEventListener('beforeunload', warnAboutUnsavedDrawings);
     return () => window.removeEventListener('beforeunload', warnAboutUnsavedDrawings);
   }, [saver]);
-
-  // Not cleared on unmount: the document's last save, sent while leaving, still needs it.
-  useEffect(() => {
-    saveGuardRef.current = {
-      beforeDocumentSave: async (contentHtml) => {
-        const mustWait = mustDocumentWaitForCanvas({
-          canvasElements: store.getElements(),
-          savedCanvasElements: saver.getSavedElements(),
-          documentIds: elementIdsInHtml(contentHtml),
-          savedDocumentIds: savedDocumentIdsRef.current!,
-        });
-        if (mustWait) {
-          await saver.flush();
-        }
-      },
-      afterDocumentSave: (contentHtml) => {
-        const canvasIds = new Set(store.getElements().map(({ id }) => id));
-        savedDocumentIdsRef.current = elementIdsInHtml(contentHtml);
-        // Copies kept on the server while their document was not saved yet can go now.
-        const hasLeftovers = saver
-          .getSavedElements()
-          .some(({ id }) => savedDocumentIdsRef.current!.has(id) && !canvasIds.has(id));
-        if (hasLeftovers) {
-          saver.queue();
-        }
-      },
-    };
-  }, [saveGuardRef, saver, store]);
 
   // Undo in the document can remove the drawing being edited.
   useEffect(() => {
@@ -223,6 +149,8 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
         : drop.place;
     link.addToDocument(toDrawingCoordinates([element], editedFrame ?? drop.frame), place);
     setEditingDrawingId(place.drawingId);
+    // An editor that just opened takes the focus by itself; one that was open lost it when the press started.
+    pageRef.current?.querySelector<HTMLElement>('[data-drawing-editing]')?.focus({ preventScroll: true });
     return true;
   }
 
@@ -331,7 +259,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     [setViewport, workspaceRef],
   );
   // Start with the page centered, whatever position it was saved at.
-  useLayoutEffect(() => centerOnPage(pagePositionRef.current), [centerOnPage]);
+  useLayoutEffect(() => centerOnPage(session.getPagePosition()), [centerOnPage, session]);
 
   // Registered by hand because React's wheel listeners are passive and could not stop the browser's own scroll.
   const { navigateWithWheel } = viewport;
@@ -381,6 +309,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     });
   }
 
+  const trackFingers = usePinchZoom(viewport.pinch);
   const isPanningTool = tool === 'hand' || isSpacePressed;
   // Drawing over the page must not place the text cursor or select text.
   const isPageInert = isPanningTool || tool !== 'select';
@@ -427,7 +356,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
   }
 
   function updatePagePosition(position: Point) {
-    pagePositionRef.current = position;
+    session.setPagePosition(position);
     setPagePosition(position);
   }
 
@@ -438,7 +367,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     event.preventDefault();
     event.stopPropagation();
     const pressedAt = { x: event.clientX, y: event.clientY };
-    const positionAtStart = pagePositionRef.current;
+    const positionAtStart = session.getPagePosition();
     trackPointer(event.pointerId, {
       onMove: (moveEvent) => {
         const distance = { x: moveEvent.clientX - pressedAt.x, y: moveEvent.clientY - pressedAt.y };
@@ -451,12 +380,13 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
 
   /** Editors move the page back to its original spot; viewers just recenter on the saved layout. */
   function resetPagePosition() {
-    const hasMoved = pagePositionRef.current.x !== PAGE_ORIGIN.x || pagePositionRef.current.y !== PAGE_ORIGIN.y;
+    const { x, y } = session.getPagePosition();
+    const hasMoved = x !== PAGE_ORIGIN.x || y !== PAGE_ORIGIN.y;
     if (canEdit && hasMoved) {
       updatePagePosition(PAGE_ORIGIN);
       saver.queue();
     }
-    centerOnPage(pagePositionRef.current);
+    centerOnPage(session.getPagePosition());
   }
 
   return (
@@ -468,6 +398,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
         tabIndex={0}
         data-tool={isSpacePressed ? 'hand' : tool}
         className="canvas-surface canvas-grid relative flex-1 overflow-clip outline-none"
+        onPointerDownCapture={trackFingers}
         onPointerDown={handlePointerDown}
         onPointerMove={showHoverCursor}
         // Keeps the browser from selecting the page's text while dragging on the canvas.

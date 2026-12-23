@@ -56,6 +56,12 @@ export interface DocumentTemplate {
 /** Canvas around the page. Scenes saved before the native canvas come in the old format. */
 export type StoredCanvasScene = DrawingScene | LegacyCanvasScene;
 
+export interface CanvasSnapshot {
+  scene: StoredCanvasScene | null;
+  /** Identifies the stored scene: saves based on another one are refused. */
+  revision: string | null;
+}
+
 export interface DocumentChanges {
   title?: string;
   contentHtml?: string;

@@ -34,6 +34,28 @@ export function zoomAround(viewport: CanvasViewport, anchor: Point, nextZoom: nu
   return { zoom, scrollX: anchor.x / zoom - fixedPoint.x, scrollY: anchor.y / zoom - fixedPoint.y };
 }
 
+/** Two fingers moved: what was between them stays between them, scaled by how far apart they are. */
+export function pinchViewport(
+  viewport: CanvasViewport,
+  previous: readonly [Point, Point],
+  next: readonly [Point, Point],
+): CanvasViewport {
+  const middleOf = ([first, second]: readonly [Point, Point]) => ({
+    x: (first.x + second.x) / 2,
+    y: (first.y + second.y) / 2,
+  });
+  const distanceOf = ([first, second]: readonly [Point, Point]) => Math.hypot(first.x - second.x, first.y - second.y);
+  const scale = distanceOf(next) / (distanceOf(previous) || 1);
+  const previousMiddle = middleOf(previous);
+  const nextMiddle = middleOf(next);
+  const zoomed = zoomAround(viewport, previousMiddle, viewport.zoom * scale);
+  return {
+    ...zoomed,
+    scrollX: zoomed.scrollX + (nextMiddle.x - previousMiddle.x) / zoomed.zoom,
+    scrollY: zoomed.scrollY + (nextMiddle.y - previousMiddle.y) / zoomed.zoom,
+  };
+}
+
 /** Converts a pointer movement on screen into a page movement on the canvas (zoom-aware). */
 export function movePage(pagePosition: Point, screenDelta: Point, zoom: number): Point {
   return {

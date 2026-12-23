@@ -20,7 +20,7 @@ export function CanvasControls(props: CanvasControlsProps) {
 
   return (
     <div className="print-hidden absolute bottom-4 right-4 z-5 flex items-center gap-1 rounded-lg border border-line bg-sheet p-1 shadow-sm">
-      {canvasSaveStatus === 'error' && (
+      {(canvasSaveStatus === 'error' || canvasSaveStatus === 'conflict') && (
         <span role="alert" className="flex items-center gap-1 px-2 text-xs text-danger">
           <AlertTriangle size={14} aria-hidden="true" />
           Drawings not saved

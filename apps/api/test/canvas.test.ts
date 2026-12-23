@@ -41,6 +41,12 @@ describe('document canvas', () => {
     });
   }
 
+  /** Saves on top of whatever is stored, as a client that has just loaded the canvas would. */
+  async function saveCanvas(cookie: string, scene: object) {
+    const { revision } = (await canvasRequest(cookies.alice!, 'GET')).json() as { revision: string | null };
+    return canvasRequest(cookie, 'PUT', { ...scene, baseRevision: revision });
+  }
+
   beforeAll(async () => {
     context = await createTestApp();
     cookies.alice = await signIn('alice@example.com');
@@ -70,31 +76,51 @@ describe('document canvas', () => {
     const response = await canvasRequest(cookies.alice!, 'GET');
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ scene: null });
+    expect(response.json()).toEqual({ scene: null, revision: null });
   });
 
   it('saves the scene for the owner and returns it on the next load', async () => {
-    const saveResponse = await canvasRequest(cookies.alice!, 'PUT', SCENE);
+    const saveResponse = await saveCanvas(cookies.alice!, SCENE);
     expect(saveResponse.statusCode).toBe(200);
 
     const loadResponse = await canvasRequest(cookies.alice!, 'GET');
     expect(loadResponse.json().scene).toEqual(SCENE);
   });
 
+  it('refuses a save based on a scene someone else has replaced since', async () => {
+    const { revision } = (await canvasRequest(cookies.alice!, 'GET')).json();
+    const newerScene = { ...SCENE, pagePosition: { x: 80, y: 0 } };
+    const firstSave = await canvasRequest(cookies.alice!, 'PUT', { ...newerScene, baseRevision: revision });
+    expect(firstSave.statusCode).toBe(200);
+
+    const staleSave = await canvasRequest(cookies.alice!, 'PUT', { ...SCENE, elements: [], baseRevision: revision });
+    expect(staleSave.statusCode).toBe(409);
+    expect(staleSave.json().error).toBe('CONFLICT');
+    expect((await canvasRequest(cookies.alice!, 'GET')).json().scene).toEqual(newerScene);
+
+    // The answer to a save carries the revision the next one builds on.
+    const nextSave = await canvasRequest(cookies.alice!, 'PUT', { ...SCENE, baseRevision: firstSave.json().revision });
+    expect(nextSave.statusCode).toBe(200);
+  });
+
+  it('requires the revision a save is based on', async () => {
+    expect((await canvasRequest(cookies.alice!, 'PUT', SCENE)).statusCode).toBe(400);
+  });
+
   it('lets a viewer see the canvas but not change it', async () => {
     expect((await canvasRequest(cookies.bob!, 'GET')).json().scene).toEqual(SCENE);
 
-    const saveResponse = await canvasRequest(cookies.bob!, 'PUT', { ...SCENE, elements: [] });
+    const saveResponse = await saveCanvas(cookies.bob!, { ...SCENE, elements: [] });
     expect(saveResponse.statusCode).toBe(403);
   });
 
   it('hides the canvas from users without access to the document', async () => {
     expect((await canvasRequest(cookies.carol!, 'GET')).statusCode).toBe(404);
-    expect((await canvasRequest(cookies.carol!, 'PUT', SCENE)).statusCode).toBe(404);
+    expect((await saveCanvas(cookies.carol!, SCENE)).statusCode).toBe(404);
   });
 
   it('rejects a scene without a page position with 400', async () => {
-    const response = await canvasRequest(cookies.alice!, 'PUT', { version: 2, elements: [] });
+    const response = await saveCanvas(cookies.alice!, { version: 2, elements: [] });
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error).toBe('VALIDATION_ERROR');
@@ -106,7 +132,7 @@ describe('document canvas', () => {
     ['a missing position', { x: null }],
     ['an unknown field', { onClick: 'alert(1)' }],
   ])('rejects %s with 400', async (_description, change) => {
-    const response = await canvasRequest(cookies.alice!, 'PUT', {
+    const response = await saveCanvas(cookies.alice!, {
       ...SCENE,
       elements: [{ ...EXAMPLE_ELEMENTS[0], ...change }],
     });
@@ -116,7 +142,7 @@ describe('document canvas', () => {
 
   it('rejects pictures that are not embedded images', async () => {
     const image = EXAMPLE_ELEMENTS.find((element) => element.type === 'image');
-    const response = await canvasRequest(cookies.alice!, 'PUT', {
+    const response = await saveCanvas(cookies.alice!, {
       ...SCENE,
       elements: [{ ...image, source: 'https://tracker.example/pixel.png' }],
     });
@@ -128,12 +154,18 @@ describe('document canvas', () => {
     await context.db.update(documents).set({ canvasScene: LEGACY_SCENE }).where(eq(documents.id, documentId));
 
     expect((await canvasRequest(cookies.alice!, 'GET')).json().scene).toEqual(LEGACY_SCENE);
-    expect((await canvasRequest(cookies.alice!, 'PUT', LEGACY_SCENE)).statusCode).toBe(400);
+    expect((await saveCanvas(cookies.alice!, LEGACY_SCENE)).statusCode).toBe(400);
+  });
+
+  it.each(['avif', 'bmp', 'x-icon', 'jfif'])('accepts an old picture in %s format', async (format) => {
+    const image = EXAMPLE_ELEMENTS.find((element) => element.type === 'image');
+    const elements = [{ ...image, source: `data:image/${format};base64,AAAA` }];
+    expect((await saveCanvas(cookies.alice!, { ...SCENE, elements })).statusCode).toBe(200);
   });
 
   it('rejects scenes over the size limit with 413', async () => {
     const hugeText = 'x'.repeat(MAX_CANVAS_BODY_BYTES);
-    const response = await canvasRequest(cookies.alice!, 'PUT', {
+    const response = await saveCanvas(cookies.alice!, {
       ...SCENE,
       elements: [{ ...EXAMPLE_ELEMENTS[0], label: hugeText }],
     });

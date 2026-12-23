@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { currentUserId, sessionSecurity } from '../../lib/authentication.js';
 import { errorResponseSchema } from '../../lib/errors.js';
 import { documentIdParamsSchema } from '../documents/document.schemas.js';
-import { canvasResponseSchema, canvasSceneSchema, MAX_CANVAS_BODY_BYTES } from './canvas.schemas.js';
+import { canvasResponseSchema, MAX_CANVAS_BODY_BYTES, saveCanvasBodySchema } from './canvas.schemas.js';
 import type { CanvasService } from './canvas.service.js';
 
 interface CanvasRoutesOptions {
@@ -25,9 +25,7 @@ export const canvasRoutes: FastifyPluginAsyncZod<CanvasRoutesOptions> = async (a
         response: { 200: canvasResponseSchema, 401: errorResponseSchema, 404: errorResponseSchema },
       },
     },
-    async (request) => ({
-      scene: await canvasService.getCanvas(currentUserId(request), request.params.documentId),
-    }),
+    async (request) => canvasService.getCanvas(currentUserId(request), request.params.documentId),
   );
 
   app.put(
@@ -38,23 +36,23 @@ export const canvasRoutes: FastifyPluginAsyncZod<CanvasRoutesOptions> = async (a
         tags: ['canvas'],
         summary: 'Save the canvas around a document',
         description:
-          'Owner or editor only. Replaces the whole scene (last write wins); only format version 2 is accepted. ' +
+          'Owner or editor only. Replaces the whole scene; only format version 2 is accepted. ' +
+          '`baseRevision` must match the stored scene, otherwise 409 is returned so nobody overwrites drawings they have not seen. ' +
           `Max ${MAX_CANVAS_BODY_BYTES / (1024 * 1024)} MB. The canvas is never part of the printed document.`,
         security: sessionSecurity,
         params: documentIdParamsSchema,
-        body: canvasSceneSchema,
+        body: saveCanvasBodySchema,
         response: {
           200: canvasResponseSchema,
           400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
+          409: errorResponseSchema,
           413: errorResponseSchema,
         },
       },
     },
-    async (request) => ({
-      scene: await canvasService.saveCanvas(currentUserId(request), request.params.documentId, request.body),
-    }),
+    async (request) => canvasService.saveCanvas(currentUserId(request), request.params.documentId, request.body),
   );
 };

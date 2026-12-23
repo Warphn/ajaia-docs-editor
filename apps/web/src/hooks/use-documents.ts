@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { ShareRole } from '../api/types';
+import { whenDrawingFontIsReady } from '../drawing/drawing-font';
 
 export const documentKeys = {
   list: ['documents'] as const,
@@ -26,7 +27,14 @@ export function useTemplates({ enabled }: { enabled: boolean }) {
 export function useCanvas(documentId: string, { enabled }: { enabled: boolean }) {
   return useQuery({
     queryKey: documentKeys.canvas(documentId),
-    queryFn: () => api.getCanvas(documentId),
+    queryFn: async () => {
+      const snapshot = await api.getCanvas(documentId);
+      // Converting an old scene measures its texts, which needs the font they will be drawn in.
+      if (snapshot.scene && !('version' in snapshot.scene)) {
+        await whenDrawingFontIsReady();
+      }
+      return snapshot;
+    },
     enabled,
     // Loaded once as the initial drawings; afterwards the canvas component owns the live scene.
     staleTime: Infinity,

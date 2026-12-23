@@ -16,7 +16,7 @@ import { createEditorExtensions } from '../editor/editor-extensions';
 import { EditorToolbar } from '../editor/EditorToolbar';
 import { downloadMarkdown } from '../editor/export-markdown';
 import { useDocumentAutosave } from '../hooks/use-document-autosave';
-import type { CanvasSaveGuard } from '../canvas/CanvasWorkspace';
+import type { CanvasSession } from '../canvas/canvas-session';
 import { createDrawingTools } from '../drawing/drawing-tools';
 import { PAGE_CONTENT_HEIGHT_MM, PAGE_FORMAT_MM } from '../editor/page-format';
 import { PageBreakGuides, usePageCount } from '../editor/PageBreakGuides';
@@ -88,16 +88,17 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
   const isCanvasLayout = useMediaQuery(CANVAS_MEDIA_QUERY);
   const canvasQuery = useCanvas(document.id, { enabled: isCanvasLayout });
   const [drawingTools] = useState(createDrawingTools);
-  const canvasSaveGuardRef = useRef<CanvasSaveGuard | null>(null);
+  const canvasSessionRef = useRef<CanvasSession | null>(null);
+  const [hasCanvasConflict, setHasCanvasConflict] = useState(false);
   const revealScreenRectRef = useRef<((rect: { top: number; bottom: number }) => void) | null>(null);
 
   const autosave = useDocumentAutosave({
     documentId: document.id,
     initialVersion: document.version,
     beforeSave: ({ contentHtml }) =>
-      contentHtml === undefined ? undefined : canvasSaveGuardRef.current?.beforeDocumentSave(contentHtml),
+      contentHtml === undefined ? undefined : canvasSessionRef.current?.beforeDocumentSave(contentHtml),
     onSaved: (savedDocument) => {
-      canvasSaveGuardRef.current?.afterDocumentSave(savedDocument.contentHtml);
+      canvasSessionRef.current?.afterDocumentSave(savedDocument.contentHtml);
       lastSavedTitleRef.current = savedDocument.title;
       // Keep the cached copy current so reopening the document shows the latest content.
       queryClient.setQueryData(documentKeys.detail(document.id), savedDocument);
@@ -148,6 +149,12 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
     if (newTitle.trim()) {
       autosave.queueChange({ title: newTitle.trim() });
     }
+  }
+
+  async function reloadDocument() {
+    // When only the drawings are outdated, the text typed so far can still be saved.
+    await autosave.saveNow();
+    onReloadRequested();
   }
 
   const pageCount = usePageCount(isCanvasLayout ? editor : null);
@@ -225,13 +232,13 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
 
       {canEdit && editor && <EditorToolbar editor={editor} drawingTools={isCanvasLayout ? drawingTools : null} />}
 
-      {autosave.status === 'conflict' && (
+      {(autosave.status === 'conflict' || hasCanvasConflict) && (
         <div role="alert" className="print-hidden flex flex-wrap items-center gap-3 border-b border-line bg-warning-soft px-4 py-2.5 text-sm text-warning sm:px-6">
           <span className="flex-1">
-            Someone else saved a newer version of this document. Your latest edits were not saved; copy anything you
-            want to keep, then reload.
+            Someone else saved a newer version of this document or its drawings. Your latest edits were not saved; copy
+            anything you want to keep, then reload.
           </span>
-          <Button variant="secondary" onClick={onReloadRequested}>
+          <Button variant="secondary" onClick={() => void reloadDocument()}>
             Reload document
           </Button>
         </div>
@@ -253,13 +260,12 @@ function DocumentWorkspace({ document, onReloadRequested }: DocumentWorkspacePro
               canEdit={canEdit}
               editor={editor}
               tools={drawingTools}
-              initialScene={canvasQuery.data.scene}
+              snapshot={canvasQuery.data}
               initialContentHtml={document.contentHtml}
               page={pageSheet}
-              saveGuardRef={canvasSaveGuardRef}
+              sessionRef={canvasSessionRef}
               revealScreenRectRef={revealScreenRectRef}
-              // Reopening the document right away must show what was just saved.
-              onSceneSaved={(scene) => queryClient.setQueryData(documentKeys.canvas(document.id), { scene })}
+              onConflict={() => setHasCanvasConflict(true)}
               onPrint={printPage}
               onExportMarkdown={exportMarkdown}
             />

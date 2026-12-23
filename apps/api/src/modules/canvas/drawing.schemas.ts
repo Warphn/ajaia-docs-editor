@@ -65,7 +65,10 @@ const textSchema = z.strictObject({
 const imageSchema = z.strictObject({
   ...baseFields,
   type: z.literal('image'),
-  source: z.string().regex(/^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i, 'Only embedded images are accepted.'),
+  source: z
+    .string()
+    // The last four only come from pictures pasted on the previous canvas.
+    .regex(/^data:image\/(png|jpeg|gif|webp|svg\+xml|avif|bmp|x-icon|jfif)[;,]/i, 'Only embedded images are accepted.'),
 });
 
 export const drawingElementSchema = z.discriminatedUnion('type', [

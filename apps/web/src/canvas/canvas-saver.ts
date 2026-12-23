@@ -1,6 +1,7 @@
+import { ApiError } from '../api/client';
 import type { DrawingElement, DrawingScene } from '../drawing/model/types';
 
-export type CanvasSaveStatus = 'saved' | 'saving' | 'error';
+export type CanvasSaveStatus = 'saved' | 'saving' | 'error' | 'conflict';
 
 export const CANVAS_AUTOSAVE_DELAY_MS = 1000;
 
@@ -13,13 +14,14 @@ interface CanvasSaverOptions {
 }
 
 /**
- * Debounced canvas saves, one request in flight at a time. The canvas is last-write-wins on the
- * server, so there is no version to track.
+ * Debounced canvas saves, one request in flight at a time. A 409 means someone else changed the drawings
+ * first: saving stops for good instead of overwriting their work, until the document is reloaded.
  */
 export function createCanvasSaver({ initialElements, buildScene, save, onStatusChange }: CanvasSaverOptions) {
   let savedElements = initialElements;
   let hasUnsavedChanges = false;
   let requestInFlight: Promise<void> | null = null;
+  let conflictError: ApiError | null = null;
   let debounceTimer: number | undefined;
 
   async function sendScene() {
@@ -31,7 +33,8 @@ export function createCanvasSaver({ initialElements, buildScene, save, onStatusC
       savedElements = scene.elements;
     } catch (error) {
       hasUnsavedChanges = true;
-      onStatusChange('error');
+      conflictError = error instanceof ApiError && error.status === 409 ? error : null;
+      onStatusChange(conflictError ? 'conflict' : 'error');
       throw error;
     }
   }
@@ -41,6 +44,9 @@ export function createCanvasSaver({ initialElements, buildScene, save, onStatusC
     window.clearTimeout(debounceTimer);
     // Changes made while a request was in flight need one more round.
     while (requestInFlight || hasUnsavedChanges) {
+      if (conflictError) {
+        throw conflictError;
+      }
       requestInFlight ??= sendScene().finally(() => {
         requestInFlight = null;
       });

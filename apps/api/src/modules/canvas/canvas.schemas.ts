@@ -28,13 +28,21 @@ const legacyCanvasSceneSchema = z
   })
   .describe('Canvas saved before version 2 (Excalidraw elements)');
 
+const revisionSchema = z.string().nullable();
+
+export const saveCanvasBodySchema = canvasSceneSchema.extend({
+  baseRevision: revisionSchema.describe('Revision the client last loaded or saved; null if there was no canvas yet'),
+});
+
 export const canvasResponseSchema = z.object({
   scene: z
     .union([canvasSceneSchema, legacyCanvasSceneSchema])
     .nullable()
     .describe('null until something is drawn or the page is moved'),
+  revision: revisionSchema.describe('Identifies the stored scene. Send it back on save to detect concurrent edits'),
 });
 
+export type SaveCanvasBody = z.infer<typeof saveCanvasBodySchema>;
 export type CanvasScene = z.infer<typeof canvasSceneSchema>;
 export type LegacyCanvasScene = z.infer<typeof legacyCanvasSceneSchema>;
 export type StoredCanvasScene = CanvasScene | LegacyCanvasScene;
