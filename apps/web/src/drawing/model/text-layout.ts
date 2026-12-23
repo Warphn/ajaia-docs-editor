@@ -1,5 +1,5 @@
 import { roundCoordinate } from './geometry';
-import type { ShapeElement } from './types';
+import type { ShapeElement, TextElement } from './types';
 
 export const DRAWING_FONT_FAMILY = 'Excalifont, "Comic Sans MS", cursive';
 export const LINE_HEIGHT_RATIO = 1.25;
@@ -91,4 +91,29 @@ export function layoutLabel(shape: ShapeElement): { lines: string[]; requiredHei
   const lines = wrapText(shape.label, labelMaxWidth(shape), shape.fontSize);
   const textHeight = lines.length * shape.fontSize * LINE_HEIGHT_RATIO;
   return { lines, requiredHeight: (textHeight + 2 * LABEL_PADDING) / LABEL_AREA_RATIO[shape.type] };
+}
+
+/** Text of an element ready to draw: lines, alignment and first baseline, relative to its top-left corner. */
+export interface PlacedText {
+  lines: string[];
+  anchor: 'start' | 'middle';
+  x: number;
+  firstBaseline: number;
+  lineHeight: number;
+}
+
+export function placeText(element: ShapeElement | TextElement): PlacedText {
+  const lineHeight = element.fontSize * LINE_HEIGHT_RATIO;
+  if (element.type === 'text') {
+    return {
+      lines: element.text.split('\n'),
+      anchor: 'start',
+      x: 0,
+      firstBaseline: element.fontSize * BASELINE_RATIO,
+      lineHeight,
+    };
+  }
+  const { lines } = layoutLabel(element);
+  const top = (element.height - lines.length * lineHeight) / 2;
+  return { lines, anchor: 'middle', x: element.width / 2, firstBaseline: top + element.fontSize * BASELINE_RATIO, lineHeight };
 }

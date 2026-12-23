@@ -146,3 +146,34 @@ export function shapePaths(element: DrawingElement): ShapePath[] {
 export function dashPattern(element: DrawingElement): string | undefined {
   return element.dashed ? `${element.strokeWidth * 4} ${element.strokeWidth * 4}` : undefined;
 }
+
+const MAX_CACHED_SHAPES = 3_000;
+const cacheByGeometry = new Map<string, ShapePath[]>();
+const cacheByPoints = new WeakMap<object, Map<string, ShapePath[]>>();
+
+function remember(cache: Map<string, ShapePath[]>, key: string, element: DrawingElement): ShapePath[] {
+  const cachedPaths = cache.get(key);
+  if (cachedPaths) {
+    return cachedPaths;
+  }
+  if (cache.size >= MAX_CACHED_SHAPES) {
+    cache.clear();
+  }
+  const paths = shapePaths(element);
+  cache.set(key, paths);
+  return paths;
+}
+
+/**
+ * `shapePaths` remembered by what affects the drawing. Position does not, so dropping hundreds of
+ * moved elements costs no path computation.
+ */
+export function cachedShapePaths(element: DrawingElement): ShapePath[] {
+  const look = `${element.type}|${element.seed}|${element.strokeWidth}|${element.dashed}|${element.fill !== 'none'}`;
+  if (isLine(element) || element.type === 'pencil') {
+    const cache = cacheByPoints.get(element.points) ?? new Map<string, ShapePath[]>();
+    cacheByPoints.set(element.points, cache);
+    return remember(cache, look, element);
+  }
+  return remember(cacheByGeometry, `${look}|${element.width}|${element.height}`, element);
+}
