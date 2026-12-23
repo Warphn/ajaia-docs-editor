@@ -18,7 +18,7 @@ Deliberately not built (see [decisions](./decisions.md) and the README for the f
 ```mermaid
 flowchart LR
   subgraph Browser
-    SPA["React SPA<br/>TipTap editor<br/>TanStack Query"]
+    SPA["React SPA<br/>TipTap editor and canvas<br/>TanStack Query"]
   end
   subgraph Render["Render web service (Node 22)"]
     Fastify["Fastify API<br/>/api/*"]
@@ -44,6 +44,8 @@ flowchart LR
 5. `UPDATE … WHERE id = :id AND version = :version` bumps the version; zero rows updated → 409.
 6. The client stores the new version for the next save and updates its cache.
 
+The canvas is saved by its own request. When a drawing moves between canvas and document, the two saves are ordered so it is never missing from both ([frontend](./frontend.md#moving-drawings-without-losing-them)).
+
 ## Module map
 
 | Concern | Where | Notes |
@@ -52,6 +54,10 @@ flowchart LR
 | Data access + access resolution | `apps/api/src/modules/*/…service.ts`, `document-access.ts` | Services receive the DB handle |
 | HTTP contracts | `apps/api/src/modules/*/…routes.ts` | Zod schemas → validation + OpenAPI |
 | Content safety | `apps/api/src/lib/sanitize-html.ts` | Allowlist mirrors the editor's features |
+| Drawing engine | `apps/web/src/drawing/` | SVG rendering and input handling, shared by canvas and document |
+| Canvas around the page | `apps/web/src/canvas/`, `apps/api/src/modules/canvas/` | Own endpoint and autosave; last write wins |
+| Drawings in the document | `apps/web/src/editor/drawing/` | TipTap block, moves to and from the canvas |
+| Drawing contract | `apps/api/src/modules/canvas/drawing.schemas.ts` | Validates canvas scenes and drawing blocks |
 | File import | `apps/api/src/modules/imports/` | marked (.md), mammoth (.docx), escaped text |
 | Save loop | `apps/web/src/hooks/use-document-autosave.ts` | Debounce, version chaining, conflict handling |
 | Team workspaces | `apps/api/src/modules/teams/`, `apps/web/src/pages/DocumentsPage.tsx` | Membership = edit access, resolved in the same query as owner/shares |
@@ -62,4 +68,5 @@ Details: [backend](./backend.md) · [frontend](./frontend.md) · [database](./da
 
 - **Last-writer protection, not merging.** Two editors typing at the same time do not see each other's changes live; the second save gets a 409 and must reload. Real-time merging (Yjs/CRDT + WebSockets) is the main "next step".
 - **Render free tier sleeps** after ~15 minutes idle; the first request can take about a minute. Neon also suspends an idle database and resumes it on the next query. The UI shows a retry message if the server does not answer.
+- The canvas is last-write-wins, and phones show drawings read-only.
 - Imported `.docx` files lose images and table layout (text is kept).

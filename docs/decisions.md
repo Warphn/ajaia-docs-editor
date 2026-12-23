@@ -70,6 +70,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Reason:** Engineers already write Mermaid (GitHub renders it), the source is plain text that survives sanitization and diffs, and the library is loaded on demand. Excalidraw would add ~1–2 MB and a canvas-based data model. Storing only the source means diagrams always re-render with current styles; ` ```mermaid ` fences in imported Markdown become diagrams for free.
 
 ### 14. Canvas around the page with Excalidraw
+- **Status:** superseded by [decision 24](#24-native-canvas-instead-of-excalidraw).
 - **Context:** after shipping, the Mermaid dialog proved impractical for quick sketches; the product owner asked for an Excalidraw-like canvas using the dotted background, with drag/click to include drawings, a movable page (lock/reset) and page-only printing.
 - **Decision:** embed `@excalidraw/excalidraw` as the background and render the page as a DOM overlay positioned with the canvas' scroll/zoom. Reverses the earlier "no Excalidraw" call (decision 13): the cost (≈ 347 kB gzip) is now justified by an explicit product need and is paid only when the canvas opens.
 - **Alternatives:** a hand-built SVG drawing tool (hours of work for a worse result); rendering the page inside Excalidraw as an embeddable/iframe (the rich-text editor would lose focus handling and selection).
@@ -85,11 +86,13 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Reason:** the browser is the same layout engine for editing and printing, so what is on screen is what is exported, at no extra cost. A PDF library would lay out text differently than the editor, and server-side Chrome does not fit a free 512 MB instance.
 
 ### 16. Drawing mode and include/remove semantics
+- **Status:** superseded by [decision 24](#24-native-canvas-instead-of-excalidraw).
 - **Decision:** a separate drawing mode (product owner's choice over auto-showing tools on canvas click); included drawings are linked to their canvas elements by an id in Excalidraw's `customData` and `data-drawing-id` on the image.
 - **Tradeoff:** copies of tagged elements (copy/paste on the canvas) carry the same id and are treated as the same drawing.
 - **Reason:** a calm canvas while writing, and a single button that both includes and removes without a separate table of drawing records.
 
 ### 17. Shape library kept in the browser
+- **Status:** superseded by [decision 24](#24-native-canvas-instead-of-excalidraw).
 - **Context:** installing a library from libraries.excalidraw.com returned to the app but added nothing: the embed did not handle the `#addLibrary` return URL and had no library storage.
 - **Decision:** use Excalidraw's `useHandleLibrary` with a `localStorage` persistence adapter; name each tab (`window.name`) so the library site returns to the same tab and the library installs live; open the canvas in drawing mode when a page load carries a library to install.
 - **Alternatives:** store the library per user in the API (new table and endpoints); per document in the canvas scene (a library would have to be reinstalled in every document).
@@ -111,6 +114,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Found while verifying:** the round trip (import a `.md`, export it) showed that importing already lost `~~strikethrough~~` and code-block languages. The sanitizer now maps `<del>`/`<strike>` to `<s>` and keeps only `language-*` classes on `<code>`.
 
 ### 20. Dark mode by token swap, light figures and light print
+- **Status:** drawings now follow the theme ([decision 24](#24-native-canvas-instead-of-excalidraw)). Diagrams and pictures of older drawings keep the white background.
 - **Context:** product-owner request.
 - **Decision:** a second set of values for the existing color tokens under `:root[data-theme="dark"]`, limited to `@media screen`; system setting by default, header toggle remembered in `localStorage`, applied by an inline script before the first paint. Diagrams and included drawings keep a white background.
 - **Alternatives:** Tailwind `dark:` variants on every component (hundreds of class changes, easy to miss one); rendering Mermaid with its dark theme (re-render on every toggle, and the PDF would then need a light re-render); a three-way light/dark/system control (more UI for little gain: clearing the choice is rarely needed).
@@ -118,9 +122,11 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Reason:** components already used tokens only, so the change is one CSS block, a small hook and a button, and it cannot leak into printed output.
 
 ### 21. Accepted dependency advisories
-`npm audit` reports moderate advisories in `drizzle-kit`'s bundled esbuild (dev server issue). `drizzle-kit` is a dev-only CLI for generating migrations; it is not part of the running app. Accepted.
-Excalidraw 0.18.1 pins older versions of `mermaid`/`langium`/`lodash-es` (used only by its optional "Mermaid to Excalidraw" dialog) and `nanoid`. They run in the browser on the user's own input, and the only offered fix is downgrading Excalidraw. Accepted until an upstream release; non-breaking fixes were applied with `npm audit fix`.
+`npm audit` reports 7 advisories (2 high, 4 moderate, 1 low):
+- **Development only:** the four moderate ones are the esbuild bundled with `drizzle-kit` (dev server issue), a CLI for generating migrations that is not part of the running app. Accepted.
+- **Shipped** (`npm audit --omit=dev`): `dompurify` (high, used by Mermaid in the browser), `domutils` (high, used by the API's HTML sanitizer: deeply nested input can cost excessive CPU) and `minimatch` (low, used by static file serving). All three have non-breaking fixes that are **not applied yet**; they are pending work, not accepted risk.
 
+Removing the previous canvas library ([decision 24](#24-native-canvas-instead-of-excalidraw)) took the total from 20 advisories, one of them critical, to 7.
 ### 22. Neon for the production database
 - **Context:** the live demo stopped responding once the project became a long-lived portfolio piece. The likely cause is decision 10: Render's free Postgres expires after 30 days.
 - **Decision:** keep the app on Render and move only the database to Neon's free plan, which has no expiry date. `DATABASE_URL` is set in the Render dashboard and never committed.
@@ -134,3 +140,13 @@ Excalidraw 0.18.1 pins older versions of `mermaid`/`langium`/`lodash-es` (used o
 - **Alternatives:** a scheduled job (another service to run, and it would wake the app for nobody); a private copy of the data per visitor (best isolation, but it breaks the demo of sharing between two browsers); read-only accounts (nothing left to try).
 - **Tradeoffs:** a document open during a reset stops saving. Vandalism can stay visible for up to a day.
 - **Details:** accounts keep their ids, so sessions survive. Their creation date marks the last reset, so no table is needed. A row lock keeps two instances from resetting at once. It is off by default because it deletes data.
+
+### 24. Native canvas instead of Excalidraw
+- **Context:** a drawing included in the document was a frozen picture with a white background (a white box in dark mode): not editable in place, and stale after edits on the canvas. Page and drawings were two systems synchronized on every scroll, the library's toolbar floated over the page, and the library was heavy.
+- **Decision:** write Dofa's own drawing engine. One SVG renderer serves the canvas, the document and the exports. Page and drawings are children of one DOM layer, moved by one CSS transform written directly to the DOM, so scrolling renders nothing in React. Hand-drawn strokes come from [roughjs](https://roughjs.com) and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (both MIT); the drawing font is Excalifont (OFL-1.1, self-hosted).
+- **Alternatives:** keeping Excalidraw and patching it (its canvases cannot be layered with the page, and an export stays a picture); [tldraw](https://tldraw.dev/sdk-features/license-key) (production needs a license key: a commercial one, or a hobby one that keeps a watermark); an HTML canvas renderer (SVG gives a DOM node per element, CSS theme variables, crisp print and the same markup for export).
+- **Drawings move, they are never copied:** each element lives either on the canvas or in the document. In the document a drawing is a TipTap block that keeps its shapes as JSON and is edited in place; dragging it out returns it to the canvas.
+- **Undo and saving:** each side keeps its own history, and the two are saved by separate requests. A move can be undone from either side, and the save order never drops an element ([frontend](./frontend.md#moving-drawings-without-losing-them)).
+- **Compatibility:** scenes saved in the old format are converted when opened and stored in the new one on the first edit. Pictures of drawings included earlier stay pictures.
+- **Tradeoffs:** the drawing engine is now ours to maintain. SVG would be slower than a canvas with thousands of elements. The canvas is still last-write-wins. Lost on purpose: the shape library, pasting new images onto the canvas, rotation (kept and shown on old elements, not editable), grouping and the library's Mermaid conversion. Phones show drawings read-only.
+- **Measured** (production build, gzip): the canvas costs about 34 kB instead of 371 kB, and opening a document downloads 284 kB of JS/CSS instead of 620 kB (plus a 25 kB font when there is drawn text).

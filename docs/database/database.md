@@ -36,7 +36,7 @@ The same migrations run on both engines at startup (`connectDatabase` in [`clien
 | `title` | text | 1–200 chars (validated by the API) |
 | `content_html` | text | Sanitized HTML; may embed images as `data:image/*` URIs (see [decisions](../decisions.md#5-store-content-as-sanitized-html)) |
 | `version` | integer | Incremented on every write; used for optimistic concurrency |
-| `canvas_scene` | jsonb, nullable | Whiteboard around the page: Excalidraw elements, pasted images, page position. Saved separately (last write wins) and excluded from document queries because it can be large |
+| `canvas_scene` | jsonb, nullable | Canvas around the page: `{ version: 2, elements, pagePosition }`. Rows not edited since the previous canvas keep its format. Saved separately (last write wins) and excluded from document queries because it can be large. Drawings inside the document are part of `content_html` |
 | `created_at`, `updated_at` | timestamptz | |
 
 Indexes: `documents_owner_id_idx (owner_id)` — "My documents" list; `documents_team_id_idx (team_id)` — a team's documents.

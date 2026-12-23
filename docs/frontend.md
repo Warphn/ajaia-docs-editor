@@ -10,6 +10,12 @@ apps/web/src
   auth/         useCurrentUser / useLogin / useLogout, RequireAuth route guard
   hooks/        TanStack Query hooks for documents & shares, useDocumentAutosave
   editor/       TipTap extensions, toolbar
+    drawing/    drawing block in the document and its link with the canvas
+    mermaid/    diagram block
+  canvas/       infinite canvas around the page: viewport, page position, autosave
+  drawing/      drawing engine shared by the canvas and the document
+    model/      elements, geometry, history and save rules (plain TypeScript)
+    legacy/     converter for scenes saved by the previous canvas
   components/   Button, Dialog (native <dialog>), ConfirmDialog, ShareDialog, AppHeader, badges…
   pages/        LoginPage, DocumentsPage, EditorPage (lazy-loaded)
 ```
@@ -52,8 +58,8 @@ Engineering-paper look: the document is a white sheet on a dotted canvas; everyt
 **Dark mode** ([`theme.ts`](../apps/web/src/theme/theme.ts)): `data-theme="dark"` on `<html>` switches the tokens. Without a stored choice the system setting applies (and is followed live); the header button stores `light`/`dark` in `localStorage`. An inline script in [`index.html`](../apps/web/index.html) applies the theme before the first paint, so there is no light flash. Details:
 - Dark values only apply on `screen`, so print/PDF always uses the light page.
 - `on-accent` is the text color on filled buttons (white in light, near-black in dark, where the primary blue must be light enough to read as link text); code blocks have their own tokens.
-- Figures stay light (Mermaid diagrams and included drawings get a white background), like a pasted picture: no re-rendering, and they print as shown.
-- Excalidraw receives `theme` (its native dark mode); drawings included in the document are still exported in light colors.
+- Mermaid diagrams and pictures of older drawings stay light (white background), like a pasted picture: no re-rendering, and they print as shown.
+- Drawings follow the theme: colors are stored by name (`ink`, `red`, …) and resolved by CSS variables. Print and exported files always use the light values.
 - In the editor on small screens the toggle is hidden from the header (the title needs the room); it stays on the documents list.
 - Palette checked against WCAG AA: body text ≥ 13:1, muted ≥ 7:1, faint text and links ≥ 4.5:1.
 
@@ -61,19 +67,60 @@ Accessibility basics: semantic landmarks, labelled controls and icon buttons, `r
 
 ## Canvas around the page
 
-On screens ≥ 768 px the editor is an infinite whiteboard ([Excalidraw](https://github.com/excalidraw/excalidraw), MIT, lazy-loaded in its own chunk) with the document page floating on it ([`CanvasWorkspace.tsx`](../apps/web/src/canvas/CanvasWorkspace.tsx)).
+On screens ≥ 768 px the editor is an infinite canvas with the document page on it ([`CanvasWorkspace.tsx`](../apps/web/src/canvas/CanvasWorkspace.tsx)). It is Dofa's own drawing engine ([decision 24](./decisions.md#24-native-canvas-instead-of-excalidraw)).
 
-- **Page as an overlay:** the page is normal DOM (so TipTap works unchanged) placed in canvas coordinates with `translate((page + scroll) × zoom) scale(zoom)` — the same math Excalidraw uses for its elements ([`page-geometry.ts`](../apps/web/src/canvas/page-geometry.ts)). It sits at z-index 3: above Excalidraw's canvases, below its toolbars. Wheel and Ctrl+wheel over the page are forwarded to the canvas so navigation feels the same everywhere; the dotted background moves and scales with the view.
-- **Move / lock / reset:** drag the handle above the page; **Lock page** disables the handle (a per-browser preference in `localStorage`, so it never affects collaborators); **Reset position** puts the page back at the origin and recenters. The page position is saved with the drawings, so the layout survives reloads.
-- **Writing vs drawing mode:** by default Excalidraw runs in view mode with its toolbars hidden (`data-drawing="false"`), so the canvas is calm while writing. **Draw** shows the tools; **Done drawing**, Esc (once nothing is selected) or clicking the page goes back.
-- **Include in document:** drag selected drawings onto the page (detected with Excalidraw's `onPointerUp` + `pointerDownState`; the page is highlighted while hovering and the originals are restored to where they were), or use the chip. The selection (expanded to bound text and group members) is exported with `exportToSvg` (fonts inlined) and inserted **between blocks** at the drop point (upper half of a block → before it, lower half → after it), never splitting a paragraph.
-- **Include / remove toggle:** each inclusion gets a drawing id stored in the elements' `customData` and in the image (`data-drawing-id`). Selecting those elements again turns the chip into **Remove from document**; dropping an included drawing again moves it instead of duplicating. The image is a static snapshot: edit on the canvas and include again.
-- **Cursor following:** typing near the bottom pans the canvas (`handleScrollToSelection`) instead of letting the browser scroll elements; the workspace uses `overflow: clip` so it can never be scrolled out of place.
-- **Persistence:** debounced autosave (1 s) of elements + pasted images + page position; a fingerprint of element versions avoids saving on pointer moves and selection changes. Viewers get Excalidraw's view mode.
-- **Shape library:** Excalidraw's library works, including **Browse libraries**: libraries.excalidraw.com sends the user back to the document with `#addLibrary=<url>`, which `useHandleLibrary` picks up. Each tab gets a unique `window.name` ([`library-return.ts`](../apps/web/src/canvas/library-return.ts)), which Excalidraw passes to the site as the return target, so "Add to Excalidraw" lands in the **same tab** as a hash change: no reload, no new tab, no confirm prompt, and the library tab stays open for adding more. If the return does open a fresh tab, the item is confirmed with a prompt and the canvas opens in drawing mode so the sidebar is visible. Items are kept per browser in `localStorage` ([`library-storage.ts`](../apps/web/src/canvas/library-storage.ts)) and are available in every document. While the sidebar is open, the page controls move left of it so they never cover its footer.
-- **Keyboard and clipboard isolation:** Excalidraw only listens to keys inside its own container and ignores paste when focus is elsewhere, so typing in the page never triggers drawing shortcuts.
-- **Export PDF:** `window.print()` with a print stylesheet that hides the app chrome and the whole canvas; the document title becomes the PDF file name.
-- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` (so unsaved edits are included) with Turndown and downloads `<title>.md`. In the canvas layout it is a button next to **Export PDF**; in the classic (mobile) layout both formats sit behind one **Export** menu in the header ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)) so the title field keeps its width. See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
+### Drawing engine ([`drawing/`](../apps/web/src/drawing))
+
+- **Elements:** rectangle, diamond, ellipse, arrow, line, freehand stroke, text and image (images only come from converted scenes) ([`types.ts`](../apps/web/src/drawing/model/types.ts)). Arrow ends dropped on a shape stay attached to it.
+- **One renderer:** SVG, for the canvas, the document and the exports. [roughjs](https://roughjs.com) and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) produce the hand-drawn paths; each element keeps a seed, so it wobbles the same way on every render. Text uses Excalifont (OFL-1.1, self-hosted).
+- **One behavior:** [`use-drawing-surface.ts`](../apps/web/src/drawing/use-drawing-surface.ts) turns pointer and keyboard input into changes, both on the canvas and inside a drawing in the document, so tools work the same in both.
+- **History:** the canvas records what each gesture changed, not snapshots, so its undo does not erase what the document moved in or out. Drawings in the document use the editor's (ProseMirror) history.
+
+### Tools and shortcuts
+
+The tools are always in the top toolbar. While a drawing tool is active or a shape is selected, line color, background, width and dashes take the place of the text formatting.
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| `V` | Select | `A` | Arrow |
+| `H` | Hand (move around) | `L` | Line |
+| `R` | Rectangle | `P` | Pencil |
+| `D` | Diamond | `T` | Text |
+| `O` | Ellipse | `E` | Eraser |
+
+Space or the middle button pans, scroll pans, `Ctrl/Cmd` + scroll zooms. `Shift` keeps proportions and snaps lines to 15° steps. `Enter` edits a selected shape's text. Shortcuts apply only while the canvas or a drawing has the focus, so typing in the page never draws.
+
+### Page and view
+
+- **One moving layer:** page and drawings are children of one DOM element moved by one CSS transform, written straight to the DOM ([`use-viewport.ts`](../apps/web/src/canvas/use-viewport.ts)). Scrolling renders nothing in React, and the two cannot drift apart. In headless Chrome, dragging 500 shapes at once stays at 60 frames per second (p95 frame 16.8 ms).
+- **Move / lock / reset:** drag the handle above the page; **Lock page** disables it (a per-browser preference, so it never affects collaborators); **Reset position** puts the page back and recenters. The position is saved with the drawings.
+- **Cursor following:** typing near the bottom pans the canvas (`handleScrollToSelection`) instead of letting the browser scroll elements.
+- **Viewers** can pan and zoom, not edit.
+
+### Drawings in the document ([`editor/drawing/`](../apps/web/src/editor/drawing))
+
+- A drawing is a TipTap block: `<div data-type="drawing" data-drawing-id="…" data-drawing="[elements as JSON]">`. **Double-click** it (or **Edit drawing**) to edit in place.
+- Dragging shapes onto the page moves them into the document, between blocks and never inside a paragraph. Dropping them on an existing drawing joins it, and a shape drawn over the page becomes a block.
+- Dragging a drawing within the page reorders it; dragging it out returns it to the canvas.
+- Drawings **move, they are never copied**: each element lives in exactly one place. A pasted copy of a drawing block gets new ids.
+- Below 768 px there is no canvas; drawings in the document are shown read-only and shrink with the page.
+
+### Moving drawings without losing them
+
+**Undo works from either side.** A move is recorded in the canvas history and marked in the document by a doc-level attribute, `transferId`, which is never serialized. When the document's undo or redo changes it, the canvas knows that a move was crossed, as opposed to a deletion, and follows ([`document-link.ts`](../apps/web/src/editor/drawing/document-link.ts)).
+
+**Saving is safe across two requests** ([`save-safety.ts`](../apps/web/src/drawing/model/save-safety.ts)):
+
+- The canvas keeps saving an element that left until the document holding it is saved.
+- The document waits for the canvas before saving without an element that moved there.
+- The canvas never waits, so the two cannot deadlock. The worst case is a duplicate, resolved on load in favor of the document.
+
+### Persistence, export and old scenes
+
+- The canvas autosaves 1 s after the last change, one request at a time ([`canvas-saver.ts`](../apps/web/src/canvas/canvas-saver.ts)). A failure shows **Drawings not saved**.
+- Scenes saved by the previous canvas are [converted](../apps/web/src/drawing/legacy/convert-legacy-scene.ts) when the document opens and stored in the new format on the first edit. Pictures of drawings included earlier stay pictures.
+- **Export PDF:** `window.print()` with a print stylesheet that hides the app chrome and the canvas around the page; the document title becomes the PDF file name.
+- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` (so unsaved edits are included) with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. In the canvas layout it is a button next to **Export PDF**; on small screens both formats sit behind one **Export** menu ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
 
 ## Pages: what you see is what you export
 
@@ -89,6 +136,4 @@ A custom TipTap node ([`mermaid-diagram-extension.ts`](../apps/web/src/editor/me
 
 ## Bundle
 
-The editor route is code-split with `React.lazy`: initial JS ≈ 100 kB gzip; TipTap (≈ 142 kB gzip) loads only when a document is opened, Excalidraw (≈ 347 kB gzip) only in the canvas layout, and Mermaid only when a document contains a diagram.
-
-**One React copy:** Excalidraw depends on a package whose peer range stops at React 18, which made npm install React 18 at the workspace root next to the app's React 19 — two Reacts in one bundle break hooks. The root `package.json` pins `react`/`react-dom` 19 so a single copy is installed, and `resolve.dedupe` in [`vite.config.ts`](../apps/web/vite.config.ts) guards the bundle.
+The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 34 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 284 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text.
