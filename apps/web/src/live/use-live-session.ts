@@ -6,7 +6,8 @@ const subscribeToNothing = () => () => undefined;
 /** Keeps a document open while the component is on screen. */
 export function useLiveSession(documentId: string, ownUserId: string) {
   const [session, setSession] = useState<LiveSession | null>(null);
-  // Bumped to open the document again from scratch.
+  // Bumped to open the document again from scratch when edit access is lost: changes the server refused
+  // would otherwise stay on this screen only.
   const [openCount, setOpenCount] = useState(0);
 
   useEffect(() => {

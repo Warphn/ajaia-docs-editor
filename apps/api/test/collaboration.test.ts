@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import * as Y from 'yjs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { documents } from '../src/db/schema.js';
+import { createLiveState, livePartsOf } from '../src/modules/collaboration/live-document.js';
 import { createTestApp, type TestContext } from './test-app.js';
 import { listen, openLive, signIn, waitUntil, type LiveClient } from './live-client.js';
 
@@ -90,6 +91,16 @@ describe('live editing', () => {
 
     await waitUntil(async () => (await loadStored()).contentHtml.includes('Text'), 'the document is stored');
     expect((await loadStored()).title).toBe('Live doc');
+  });
+
+  it('opens with the last title when someone left it empty', async () => {
+    const liveDocument = new Y.Doc();
+    Y.applyUpdate(liveDocument, createLiveState({ title: 'Live doc', contentHtml: '<p>Text</p>', canvasScene: null }));
+    livePartsOf(liveDocument).details.set('title', '');
+    const collabState = Y.encodeStateAsUpdate(liveDocument);
+    await context.db.update(documents).set({ collabState }).where(eq(documents.id, documentId));
+
+    expect((await open('alice')).details.get('title')).toBe('Live doc');
   });
 
   it('opens again with everything after the last person left', async () => {

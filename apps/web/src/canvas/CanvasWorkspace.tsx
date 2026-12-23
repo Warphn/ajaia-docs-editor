@@ -199,9 +199,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
           const { place } = findDropPlace(editor, endEvent.clientY, { canJoinDrawings: false });
           transfer.moveInDocument(drawingId, place.blockIndex);
         } else {
-          const origin = originAt(endEvent);
-          const canvasElements = translateElements(drawing.elements, origin.x, origin.y);
-          transfer.moveToCanvas(drawingId, canvasElements);
+          const canvasElements = transfer.moveToCanvas(drawingId, originAt(endEvent));
           workspaceRef.current?.focus({ preventScroll: true });
           surface.selectElements(canvasElements);
         }

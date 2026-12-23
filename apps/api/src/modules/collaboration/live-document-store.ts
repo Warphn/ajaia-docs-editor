@@ -5,7 +5,7 @@ import type { Database } from '../../db/client.js';
 import { documents } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
 import { DOCUMENT_NOT_FOUND_MESSAGE } from '../documents/document-access.js';
-import { createLiveState, readLiveDocument } from './live-document.js';
+import { createLiveState, isValidTitle, livePartsOf, readLiveDocument } from './live-document.js';
 import { resolveDuplicates } from './resolve-duplicates.js';
 
 /** Changes made while loading or storing do not need to be stored again. */
@@ -41,6 +41,11 @@ export function createLiveDocumentStore(db: Database) {
         await transaction.update(documents).set({ collabState: state }).where(eq(documents.id, documentId));
       }
       Y.applyUpdate(liveDocument, state, FROM_STORE);
+      const { details } = livePartsOf(liveDocument);
+      if (!isValidTitle(details.get('title'))) {
+        // The last person left while the title was empty.
+        liveDocument.transact(() => details.set('title', stored.title), FROM_STORE);
+      }
       lastStateHashes.set(liveDocument, hashOf(state));
     });
   }

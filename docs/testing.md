@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-503 tests (146 API, 357 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+505 tests (147 API, 358 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 

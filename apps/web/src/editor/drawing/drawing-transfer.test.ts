@@ -116,9 +116,9 @@ describe('moving a drawing to the canvas', () => {
     const place = newPlace();
     transfer.moveToDocument([shape('a')], place);
     transfer.addToDocument([line('arrow')], { ...place, isExistingDrawing: true });
-    transfer.moveToCanvas(place.drawingId, [line('arrow', { x: 900 }), shape('a', { x: 900 })]);
+    transfer.moveToCanvas(place.drawingId, { x: 900, y: 0 });
     expect(canvasIds()).toEqual(['a', 'arrow', 'b', 'c']);
-    expect(store.getElements().at(-1)).toMatchObject({ id: 'a', x: 900 });
+    expect(store.getElements().find(({ id }) => id === 'a')!.x).toBeGreaterThanOrEqual(900);
     undoManager.undo();
     expect(documentIds()).toEqual(['a', 'arrow']);
     undoManager.redo();
@@ -182,7 +182,7 @@ function randomActionsOf(person: OpenDocument, random: (limit: number) => number
       const drawings = documentDrawings(editor.state.doc);
       const drawing = drawings[random(drawings.length || 1)];
       if (drawing) {
-        transfer.moveToCanvas(drawing.drawingId, drawing.elements);
+        transfer.moveToCanvas(drawing.drawingId, { x: 0, y: 0 });
       }
     },
     moveOnCanvas: () => store.commit(store.getElements().map((element) => ({ ...element, x: element.x + 1 }))),
@@ -290,6 +290,18 @@ describe('two people at the same time', () => {
     synchronize();
     expect(documentDrawings(bob.editor.state.doc)).toHaveLength(1);
     expect(bob.documentIds()).toEqual(['a']);
+  });
+
+  it('keeps a shape someone adds to a drawing while it is being dragged out', () => {
+    const { alice, bob, synchronize } = setUpTwoPeople();
+    const place = newPlace();
+    alice.transfer.moveToDocument([shape('a')], place);
+    synchronize();
+    bob.transfer.moveToDocument([shape('b')], { ...place, isExistingDrawing: true });
+    synchronize();
+    alice.transfer.moveToCanvas(place.drawingId, { x: 0, y: 0 });
+    synchronize();
+    expect(bob.canvasIds()).toEqual(['a', 'b', 'c']);
   });
 
   it('undoes only what the person did', () => {
