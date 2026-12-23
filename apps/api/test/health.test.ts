@@ -24,5 +24,6 @@ describe('service bootstrap', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().paths).toHaveProperty('/api/health');
+    expect(response.json().paths['/api/collaboration'].get.summary).toContain('live');
   });
 });

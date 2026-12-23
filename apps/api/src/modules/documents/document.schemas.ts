@@ -2,10 +2,6 @@ import { z } from 'zod';
 import { publicUserSchema } from '../users/user.schemas.js';
 
 export const MAX_TITLE_LENGTH = 200;
-// Drawings and imported images are embedded as data URIs, so content can reach a few megabytes.
-export const MAX_CONTENT_LENGTH = 8_000_000;
-/** Request size cap for document saves (content plus JSON overhead). */
-export const MAX_DOCUMENT_BODY_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_DOCUMENT_TITLE = 'Untitled document';
 
 export const documentAccessSchema = z
@@ -29,7 +25,6 @@ export const documentSummarySchema = z.object({
 
 export const documentDetailSchema = documentSummarySchema.extend({
   contentHtml: z.string().describe('Sanitized HTML content'),
-  version: z.number().int().describe('Send this back on update to detect concurrent edits'),
   createdAt: z.string().describe('ISO 8601 timestamp'),
 });
 
@@ -44,17 +39,6 @@ export const createDocumentBodySchema = z.object({
   teamId: z.uuid().optional().describe('Create the document in this team (ids from GET /api/teams); 404 if not a member'),
 });
 
-export const updateDocumentBodySchema = z
-  .object({
-    title: titleSchema.optional(),
-    contentHtml: z.string().max(MAX_CONTENT_LENGTH).optional(),
-    version: z.number().int().positive().describe('Version the client last loaded or saved'),
-  })
-  .refine((body) => body.title !== undefined || body.contentHtml !== undefined, {
-    message: 'Provide at least one of "title" or "contentHtml".',
-  });
-
 export type DocumentSummary = z.infer<typeof documentSummarySchema>;
 export type DocumentDetail = z.infer<typeof documentDetailSchema>;
 export type DocumentList = z.infer<typeof documentListSchema>;
-export type UpdateDocumentInput = z.infer<typeof updateDocumentBodySchema>;

@@ -22,7 +22,12 @@ export interface ShareDocumentInput {
   role: ShareRole;
 }
 
-export function createSharesService(db: Database) {
+interface SharesServiceOptions {
+  /** Called when what someone may do with a document changes. */
+  onAccessChanged: (documentId: string, userId: string) => void;
+}
+
+export function createSharesService(db: Database, { onAccessChanged }: SharesServiceOptions) {
   /** Anyone with access can see who else has access (like Google Docs); only the owner can change it. */
   async function listShares(userId: string, documentId: string): Promise<Share[]> {
     await loadAccessibleDocument(db, userId, documentId);
@@ -61,6 +66,7 @@ export function createSharesService(db: Database) {
         set: { role: input.role },
       })
       .returning();
+    onAccessChanged(documentId, recipient.id);
 
     return {
       user: { id: recipient.id, email: recipient.email, name: recipient.name },
@@ -80,6 +86,7 @@ export function createSharesService(db: Database) {
     if (removed.length === 0) {
       throw notFound('This document is not shared with that user.');
     }
+    onAccessChanged(documentId, recipientUserId);
   }
 
   async function requireOwner(userId: string, documentId: string) {

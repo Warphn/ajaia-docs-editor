@@ -14,9 +14,9 @@ import type { Database } from './db/client.js';
 import { authenticationPlugin, SESSION_COOKIE_NAME } from './lib/authentication.js';
 import { AppError, type ErrorResponse } from './lib/errors.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
-import { canvasRoutes } from './modules/canvas/canvas.routes.js';
-import { createCanvasService } from './modules/canvas/canvas.service.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { collaborationRoutes } from './modules/collaboration/collaboration.routes.js';
+import { createCollaborationService, type CollaborationService } from './modules/collaboration/collaboration.service.js';
 import { documentsRoutes } from './modules/documents/documents.routes.js';
 import { demoRoutes } from './modules/demo/demo.routes.js';
 import { createDocumentsService } from './modules/documents/documents.service.js';
@@ -36,6 +36,14 @@ export interface AppOptions {
   /** Shown to visitors: hours between restores of the demo data. */
   demoResetHours?: number | undefined;
   logger?: boolean;
+  /** How long live changes wait to be stored together. */
+  storeDelayMs?: number | undefined;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    collaboration: CollaborationService;
+  }
 }
 
 export const SWAGGER_UI_PATH = '/api/docs';
@@ -52,17 +60,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       info: {
         title: 'Dofa API',
         description:
-          'REST API for Dofa: documents, sharing, team workspaces, file import and templates. ' +
+          'API for Dofa: documents, live editing, sharing, team workspaces, file import and templates. ' +
           'Authentication uses an httpOnly session cookie set by POST /api/auth/login.',
         version: '1.0.0',
       },
       tags: [
         { name: 'auth', description: 'Sign in / sign out (seeded demo accounts)' },
-        { name: 'documents', description: 'Create, open, edit, rename and delete documents' },
+        { name: 'documents', description: 'Create, import, open and delete documents' },
+        { name: 'collaboration', description: 'Live editing of title, text and drawings' },
         { name: 'sharing', description: 'Grant, change and revoke access to a document' },
         { name: 'teams', description: 'Project teams: members can open and edit every document created in the team' },
         { name: 'templates', description: 'Starting points for common tech-team documents' },
-        { name: 'canvas', description: 'Whiteboard around the document page (drawings, page position)' },
         { name: 'demo', description: 'Settings of the public demo' },
         { name: 'health', description: 'Service status' },
       ],
@@ -78,8 +86,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(authenticationPlugin, { jwtSecret: options.jwtSecret });
 
   const authService = createAuthService(options.db);
-  const documentsService = createDocumentsService(options.db);
-  const sharesService = createSharesService(options.db);
+  const collaborationService = createCollaborationService({ db: options.db, storeDelayMs: options.storeDelayMs });
+  app.decorate('collaboration', collaborationService);
+  const documentsService = createDocumentsService(options.db, { onDeleted: collaborationService.closeDocument });
+  const sharesService = createSharesService(options.db, { onAccessChanged: collaborationService.refreshAccess });
 
   await app.register(authRoutes, { authService, isProduction: options.isProduction });
   await app.register(documentsRoutes, { documentsService });
@@ -88,7 +98,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(teamsRoutes, { teamsService: createTeamsService(options.db), documentsService });
   await app.register(templatesRoutes);
   await app.register(demoRoutes, { demoResetHours: options.demoResetHours });
-  await app.register(canvasRoutes, { canvasService: createCanvasService(options.db) });
+  await app.register(collaborationRoutes, { collaborationService });
 
   app.withTypeProvider<ZodTypeProvider>().get(
     '/api/health',

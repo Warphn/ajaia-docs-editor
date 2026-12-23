@@ -7,8 +7,6 @@ import {
   documentDetailSchema,
   documentIdParamsSchema,
   documentListSchema,
-  MAX_DOCUMENT_BODY_BYTES,
-  updateDocumentBodySchema,
 } from './document.schemas.js';
 import type { DocumentsService } from './documents.service.js';
 
@@ -59,7 +57,9 @@ export const documentsRoutes: FastifyPluginAsyncZod<DocumentsRoutesOptions> = as
       schema: {
         tags: ['documents'],
         summary: 'Open a document',
-        description: 'Returns 404 both for missing documents and documents the user cannot access.',
+        description:
+          'Returns 404 both for missing documents and documents the user cannot access. While people are ' +
+          'editing, the content can be a few seconds behind the live version (`GET /api/collaboration`).',
         security: sessionSecurity,
         params: documentIdParamsSchema,
         response: {
@@ -71,35 +71,6 @@ export const documentsRoutes: FastifyPluginAsyncZod<DocumentsRoutesOptions> = as
       },
     },
     async (request) => documentsService.getDocument(currentUserId(request), request.params.documentId),
-  );
-
-  app.patch(
-    '/api/documents/:documentId',
-    {
-      bodyLimit: MAX_DOCUMENT_BODY_BYTES,
-      schema: {
-        tags: ['documents'],
-        summary: 'Rename and/or save document content',
-        description:
-          'Requires owner or editor access. `version` must match the stored version, ' +
-          'otherwise 409 is returned so concurrent edits are never silently overwritten. ' +
-          'Content HTML is sanitized before storage. A drawing block with invalid data is rejected ' +
-          'with 400 `INVALID_DRAWING` instead of being dropped.',
-        security: sessionSecurity,
-        params: documentIdParamsSchema,
-        body: updateDocumentBodySchema,
-        response: {
-          200: documentDetailSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          409: errorResponseSchema,
-        },
-      },
-    },
-    async (request) =>
-      documentsService.updateDocument(currentUserId(request), request.params.documentId, request.body),
   );
 
   app.delete(

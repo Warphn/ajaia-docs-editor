@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { documents, documentShares, teams, users } from '../src/db/schema.js';
 import { seedDemoData } from '../src/db/seed.js';
@@ -35,13 +36,9 @@ describe('demo seed', () => {
     const list = await context.app.inject({ method: 'GET', url: '/api/documents', headers: { cookie } });
     const { owned, sharedWithMe } = list.json();
     const welcomeDocument = owned.find((item: { title: string }) => item.title === 'Welcome to Dofa');
-    const canvas = await context.app.inject({
-      method: 'GET',
-      url: `/api/documents/${welcomeDocument.id}/canvas`,
-      headers: { cookie },
-    });
+    const [stored] = await context.db.select().from(documents).where(eq(documents.id, welcomeDocument.id));
 
-    expect(canvas.json().scene.elements.length).toBeGreaterThan(0);
+    expect(stored!.canvasScene!.elements.length).toBeGreaterThan(0);
     expect(sharedWithMe).toContainEqual(expect.objectContaining({ title: 'RFC: Idempotent payment webhooks', access: 'viewer' }));
   });
 });

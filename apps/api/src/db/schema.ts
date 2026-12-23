@@ -1,9 +1,11 @@
 import { getTableColumns } from 'drizzle-orm';
-import { index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { StoredCanvasScene } from '../modules/canvas/canvas.schemas.js';
 
 /** Validated at the API boundary (canvas module). Rows saved before version 2 keep the old format. */
 export type CanvasSceneRecord = StoredCanvasScene;
+
+const binary = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
 export const shareRoleEnum = pgEnum('share_role', ['viewer', 'editor']);
 
@@ -56,9 +58,12 @@ export const documents = pgTable(
     teamId: uuid('team_id').references(() => teams.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     contentHtml: text('content_html').notNull().default(''),
-    // Incremented on every write; clients send the version they edited to detect concurrent overwrites.
+    // Number of saves. Nothing reads it since live editing; it stays so the previous release keeps working
+    // while a new one is deployed.
     version: integer('version').notNull().default(1),
-    // Canvas around the page (drawings + page position). Never part of the printed document.
+    // The live document (Yjs): the source of truth once the document has been opened. Null until then.
+    collabState: binary('collab_state'),
+    // Canvas around the page. Like title and content_html, a readable copy written with every save.
     canvasScene: jsonb('canvas_scene').$type<CanvasSceneRecord>(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -88,10 +93,10 @@ export const documentShares = pgTable(
   ],
 );
 
-// The canvas scene can be megabytes of JSON; document queries select every column except it.
-const { canvasScene: _canvasScene, ...documentColumnsWithoutCanvas } = getTableColumns(documents);
-export const documentColumns = documentColumnsWithoutCanvas;
+// The live state and the canvas can be megabytes; document queries select every other column.
+const { canvasScene: _canvasScene, collabState: _collabState, ...lightColumns } = getTableColumns(documents);
+export const documentColumns = lightColumns;
 
 export type User = typeof users.$inferSelect;
-export type DocumentRecord = Omit<typeof documents.$inferSelect, 'canvasScene'>;
+export type DocumentRecord = Omit<typeof documents.$inferSelect, 'canvasScene' | 'collabState'>;
 export type ShareRole = (typeof shareRoleEnum.enumValues)[number];

@@ -41,6 +41,10 @@ function transformBlock(tagName: string, attributes: sanitize.Attributes): sanit
  */
 const EMBEDDED_IMAGE_SOURCE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i;
 
+export function isEmbeddedImage(source: unknown): boolean {
+  return typeof source === 'string' && EMBEDDED_IMAGE_SOURCE.test(source);
+}
+
 /**
  * Allowlist that mirrors what the editor can render. Anything else is stripped before storage,
  * because shared documents are rendered in other users' browsers (stored XSS protection).
@@ -88,7 +92,7 @@ const SANITIZE_OPTIONS: sanitize.IOptions = {
     a: sanitize.simpleTransform('a', { rel: 'noopener noreferrer nofollow', target: '_blank' }),
   },
   // Drop images whose source is missing (removed by the scheme check) or not an embedded image type.
-  exclusiveFilter: (frame) => frame.tag === 'img' && !EMBEDDED_IMAGE_SOURCE.test(frame.attribs.src ?? ''),
+  exclusiveFilter: (frame) => frame.tag === 'img' && !isEmbeddedImage(frame.attribs.src),
 };
 
 export function sanitizeDocumentHtml(html: string): string {

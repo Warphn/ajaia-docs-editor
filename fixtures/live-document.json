@@ -1,0 +1,180 @@
+{
+  "title": "Everything",
+  "contentHtml": "<h1>Title</h1><h2>Section</h2><h3>Detail</h3><p><strong>bold</strong> <em>italic</em> <u>underline</u> <s>strike</s> <code>code</code><br />next line</p><p><span style=\"font-family:Georgia, serif\">font</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">link</a></p><ul><li><p>one</p><ul><li><p>nested</p></li></ul></li></ul><ol start=\"3\"><li><p>three</p></li></ol><blockquote><p>quote</p></blockquote><pre><code class=\"language-ts\">const answer = 42;</code></pre><hr /><div data-source=\"flowchart LR\n  A --&gt; B\" data-type=\"mermaid\"></div><div data-drawing-id=\"drawing-1\" data-drawing=\"[{&quot;id&quot;:&quot;example-rectangle&quot;,&quot;type&quot;:&quot;rectangle&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:190,&quot;height&quot;:80,&quot;angle&quot;:0,&quot;stroke&quot;:&quot;ink&quot;,&quot;fill&quot;:&quot;yellow&quot;,&quot;strokeWidth&quot;:2,&quot;dashed&quot;:false,&quot;seed&quot;:1,&quot;label&quot;:&quot;Rough idea&quot;,&quot;fontSize&quot;:18},{&quot;id&quot;:&quot;example-diamond&quot;,&quot;type&quot;:&quot;diamond&quot;,&quot;x&quot;:0,&quot;y&quot;:150,&quot;width&quot;:160,&quot;height&quot;:100,&quot;angle&quot;:0,&quot;stroke&quot;:&quot;red&quot;,&quot;fill&quot;:&quot;none&quot;,&quot;strokeWidth&quot;:2,&quot;dashed&quot;:true,&quot;seed&quot;:1,&quot;label&quot;:&quot;&quot;,&quot;fontSize&quot;:18}]\" data-type=\"drawing\"></div><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"Dot\" data-drawing-id=\"old-drawing\" />",
+  "canvasScene": {
+    "version": 2,
+    "elements": [
+      {
+        "id": "example-rectangle",
+        "type": "rectangle",
+        "x": 0,
+        "y": 0,
+        "width": 190,
+        "height": 80,
+        "angle": 0,
+        "stroke": "ink",
+        "fill": "yellow",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "label": "Rough idea",
+        "fontSize": 18
+      },
+      {
+        "id": "example-diamond",
+        "type": "diamond",
+        "x": 0,
+        "y": 150,
+        "width": 160,
+        "height": 100,
+        "angle": 0,
+        "stroke": "red",
+        "fill": "none",
+        "strokeWidth": 2,
+        "dashed": true,
+        "seed": 1,
+        "label": "",
+        "fontSize": 18
+      },
+      {
+        "id": "example-ellipse",
+        "type": "ellipse",
+        "x": 260,
+        "y": 0,
+        "width": 140,
+        "height": 80,
+        "angle": 15,
+        "stroke": "blue",
+        "fill": "blue",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "label": "API",
+        "fontSize": 18
+      },
+      {
+        "id": "example-arrow",
+        "type": "arrow",
+        "x": 95,
+        "y": 86,
+        "width": 0,
+        "height": 58,
+        "angle": 0,
+        "stroke": "ink",
+        "fill": "none",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "startId": "example-rectangle",
+        "endId": "example-diamond"
+      },
+      {
+        "id": "example-line",
+        "type": "line",
+        "x": 260,
+        "y": 150,
+        "width": 100,
+        "height": 50,
+        "angle": 0,
+        "stroke": "green",
+        "fill": "none",
+        "strokeWidth": 4,
+        "dashed": false,
+        "seed": 1,
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            50,
+            50
+          ],
+          [
+            100,
+            0
+          ]
+        ],
+        "startId": null,
+        "endId": null
+      },
+      {
+        "id": "example-pencil",
+        "type": "pencil",
+        "x": 400,
+        "y": 150,
+        "width": 40.5,
+        "height": 20,
+        "angle": 0,
+        "stroke": "orange",
+        "fill": "none",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "points": [
+          [
+            0,
+            0,
+            0.5
+          ],
+          [
+            20.2,
+            20,
+            0.75
+          ],
+          [
+            40.5,
+            4.1,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "example-text",
+        "type": "text",
+        "x": 0,
+        "y": 280,
+        "width": 118.8,
+        "height": 50,
+        "angle": 0,
+        "stroke": "ink",
+        "fill": "none",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "text": "Sketch it\nhere <now>",
+        "fontSize": 20
+      },
+      {
+        "id": "example-image",
+        "type": "image",
+        "x": 260,
+        "y": 230,
+        "width": 40,
+        "height": 40,
+        "angle": 0,
+        "stroke": "ink",
+        "fill": "none",
+        "strokeWidth": 2,
+        "dashed": false,
+        "seed": 1,
+        "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      }
+    ],
+    "pagePosition": {
+      "x": 40,
+      "y": 8
+    }
+  },
+  "state": "AVmokbC1DgAHAQdjb250ZW50AwdoZWFkaW5nBwCokbC1DgAGBACokbC1DgEFVGl0bGUoAKiRsLUOAAVsZXZlbAF9AYeokbC1DgADB2hlYWRpbmcHAKiRsLUOCAYEAKiRsLUOCQdTZWN0aW9uKACokbC1DggFbGV2ZWwBfQKHqJGwtQ4IAwdoZWFkaW5nBwCokbC1DhIGBACokbC1DhMGRGV0YWlsKACokbC1DhIFbGV2ZWwBfQOHqJGwtQ4SAwlwYXJhZ3JhcGgHAKiRsLUOGwYGAKiRsLUOHARib2xkAnt9hKiRsLUOHQRib2xkhqiRsLUOIQRib2xkBG51bGyEqJGwtQ4iASCGqJGwtQ4jBml0YWxpYwJ7fYSokbC1DiQGaXRhbGljhqiRsLUOKgZpdGFsaWMEbnVsbISokbC1DisBIIaokbC1DiwJdW5kZXJsaW5lAnt9hKiRsLUOLQl1bmRlcmxpbmWGqJGwtQ42CXVuZGVybGluZQRudWxshKiRsLUONwEghqiRsLUOOAZzdHJpa2UCe32EqJGwtQ45BnN0cmlrZYaokbC1Dj8Gc3RyaWtlBG51bGyEqJGwtQ5AASCGqJGwtQ5BBGNvZGUCe32EqJGwtQ5CBGNvZGWGqJGwtQ5GBGNvZGUEbnVsbIeokbC1DhwDCWhhcmRCcmVha4eokbC1DkgGBACokbC1DkkJbmV4dCBsaW5lh6iRsLUOGwMJcGFyYWdyYXBoBwCokbC1DlMGBgCokbC1DlQJdGV4dFN0eWxlH3siZm9udEZhbWlseSI6Ikdlb3JnaWEsIHNlcmlmIn2EqJGwtQ5VBGZvbnSGqJGwtQ5ZCXRleHRTdHlsZQRudWxshKiRsLUOWgEghqiRsLUOWwRsaW5rb3siaHJlZiI6Imh0dHBzOi8vZXhhbXBsZS5jb20iLCJ0YXJnZXQiOiJfYmxhbmsiLCJyZWwiOiJub29wZW5lciBub3JlZmVycmVyIG5vZm9sbG93IiwiY2xhc3MiOm51bGwsInRpdGxlIjpudWxsfYSokbC1DlwEbGlua4aokbC1DmAEbGluawRudWxsh6iRsLUOUwMKYnVsbGV0TGlzdAcAqJGwtQ5iAwhsaXN0SXRlbQcAqJGwtQ5jAwlwYXJhZ3JhcGgHAKiRsLUOZAYEAKiRsLUOZQNvbmWHqJGwtQ5kAwpidWxsZXRMaXN0BwCokbC1DmkDCGxpc3RJdGVtBwCokbC1DmoDCXBhcmFncmFwaAcAqJGwtQ5rBgQAqJGwtQ5sBm5lc3RlZIeokbC1DmIDC29yZGVyZWRMaXN0BwCokbC1DnMDCGxpc3RJdGVtBwCokbC1DnQDCXBhcmFncmFwaAcAqJGwtQ51BgQAqJGwtQ52BXRocmVlKACokbC1DnMFc3RhcnQBfQOHqJGwtQ5zAwpibG9ja3F1b3RlBwCokbC1Dn0DCXBhcmFncmFwaAcAqJGwtQ5+BgQAqJGwtQ5/BXF1b3Rlh6iRsLUOfQMJY29kZUJsb2NrBwCokbC1DoUBBgQAqJGwtQ6GARJjb25zdCBhbnN3ZXIgPSA0MjsoAKiRsLUOhQEIbGFuZ3VhZ2UBdwJ0c4eokbC1DoUBAw5ob3Jpem9udGFsUnVsZYeokbC1DpoBAw5tZXJtYWlkRGlhZ3JhbSgAqJGwtQ6bAQZzb3VyY2UBdxZmbG93Y2hhcnQgTFIKICBBIC0tPiBCh6iRsLUOmwEDB2RyYXdpbmcoAKiRsLUOnQEJZHJhd2luZ0lkAXcJZHJhd2luZy0xKACokbC1Dp0BCGVsZW1lbnRzAXUCdg4CaWR3EWV4YW1wbGUtcmVjdGFuZ2xlBHR5cGV3CXJlY3RhbmdsZQF4fQABeX0ABXdpZHRofb4CBmhlaWdodH2QAQVhbmdsZX0ABnN0cm9rZXcDaW5rBGZpbGx3BnllbGxvdwtzdHJva2VXaWR0aH0CBmRhc2hlZHkEc2VlZH0BBWxhYmVsdwpSb3VnaCBpZGVhCGZvbnRTaXplfRJ2DgJpZHcPZXhhbXBsZS1kaWFtb25kBHR5cGV3B2RpYW1vbmQBeH0AAXl9lgIFd2lkdGh9oAIGaGVpZ2h0faQBBWFuZ2xlfQAGc3Ryb2tldwNyZWQEZmlsbHcEbm9uZQtzdHJva2VXaWR0aH0CBmRhc2hlZHgEc2VlZH0BBWxhYmVsdwAIZm9udFNpemV9EoeokbC1Dp0BAwVpbWFnZSgAqJGwtQ6gAQNzcmMBd3ZkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQVlBQUFBZkZjU0pBQUFBRFVsRVFWUjQybU5rK005UUR3QURoZ0dBV2pSOWF3QUFBQUJKUlU1RXJrSmdnZz09KACokbC1DqABA2FsdAF3A0RvdCgAqJGwtQ6gAQlkcmF3aW5nSWQBdwtvbGQtZHJhd2luZygBB2RldGFpbHMFdGl0bGUBdwpFdmVyeXRoaW5nKAEHZGV0YWlscwxwYWdlUG9zaXRpb24BdgIBeH0oAXl9CCgBBmNhbnZhcxFleGFtcGxlLXJlY3RhbmdsZQF2AgdlbGVtZW50dg4CaWR3EWV4YW1wbGUtcmVjdGFuZ2xlBHR5cGV3CXJlY3RhbmdsZQF4fQABeX0ABXdpZHRofb4CBmhlaWdodH2QAQVhbmdsZX0ABnN0cm9rZXcDaW5rBGZpbGx3BnllbGxvdwtzdHJva2VXaWR0aH0CBmRhc2hlZHkEc2VlZH0BBWxhYmVsdwpSb3VnaCBpZGVhCGZvbnRTaXplfRIFb3JkZXJ9ACgBBmNhbnZhcw9leGFtcGxlLWRpYW1vbmQBdgIHZWxlbWVudHYOAmlkdw9leGFtcGxlLWRpYW1vbmQEdHlwZXcHZGlhbW9uZAF4fQABeX2WAgV3aWR0aH2gAgZoZWlnaHR9pAEFYW5nbGV9AAZzdHJva2V3A3JlZARmaWxsdwRub25lC3N0cm9rZVdpZHRofQIGZGFzaGVkeARzZWVkfQEFbGFiZWx3AAhmb250U2l6ZX0SBW9yZGVyfQEoAQZjYW52YXMPZXhhbXBsZS1lbGxpcHNlAXYCB2VsZW1lbnR2DgJpZHcPZXhhbXBsZS1lbGxpcHNlBHR5cGV3B2VsbGlwc2UBeH2EBAF5fQAFd2lkdGh9jAIGaGVpZ2h0fZABBWFuZ2xlfQ8Gc3Ryb2tldwRibHVlBGZpbGx3BGJsdWULc3Ryb2tlV2lkdGh9AgZkYXNoZWR5BHNlZWR9AQVsYWJlbHcDQVBJCGZvbnRTaXplfRIFb3JkZXJ9AigBBmNhbnZhcw1leGFtcGxlLWFycm93AXYCB2VsZW1lbnR2DwJpZHcNZXhhbXBsZS1hcnJvdwR0eXBldwVhcnJvdwF4fZ8BAXl9lgEFd2lkdGh9AAZoZWlnaHR9OgVhbmdsZX0ABnN0cm9rZXcDaW5rBGZpbGx3BG5vbmULc3Ryb2tlV2lkdGh9AgZkYXNoZWR5BHNlZWR9AQZwb2ludHN1AnUCfQB9AHUCfQB9OgdzdGFydElkdxFleGFtcGxlLXJlY3RhbmdsZQVlbmRJZHcPZXhhbXBsZS1kaWFtb25kBW9yZGVyfQMoAQZjYW52YXMMZXhhbXBsZS1saW5lAXYCB2VsZW1lbnR2DwJpZHcMZXhhbXBsZS1saW5lBHR5cGV3BGxpbmUBeH2EBAF5fZYCBXdpZHRofaQBBmhlaWdodH0yBWFuZ2xlfQAGc3Ryb2tldwVncmVlbgRmaWxsdwRub25lC3N0cm9rZVdpZHRofQQGZGFzaGVkeQRzZWVkfQEGcG9pbnRzdQN1An0AfQB1An0yfTJ1An2kAX0AB3N0YXJ0SWR+BWVuZElkfgVvcmRlcn0EKAEGY2FudmFzDmV4YW1wbGUtcGVuY2lsAXYCB2VsZW1lbnR2DQJpZHcOZXhhbXBsZS1wZW5jaWwEdHlwZXcGcGVuY2lsAXh9kAYBeX2WAgV3aWR0aHxCIgAABmhlaWdodH0UBWFuZ2xlfQAGc3Ryb2tldwZvcmFuZ2UEZmlsbHcEbm9uZQtzdHJva2VXaWR0aH0CBmRhc2hlZHkEc2VlZH0BBnBvaW50c3UDdQN9AH0AfD8AAAB1A3tANDMzMzMzM30UfD9AAAB1A3xCIgAAe0AQZmZmZmZmfQEFb3JkZXJ9BSgBBmNhbnZhcwxleGFtcGxlLXRleHQBdgIHZWxlbWVudHYOAmlkdwxleGFtcGxlLXRleHQEdHlwZXcEdGV4dAF4fQABeX2YBAV3aWR0aHtAXbMzMzMzMwZoZWlnaHR9MgVhbmdsZX0ABnN0cm9rZXcDaW5rBGZpbGx3BG5vbmULc3Ryb2tlV2lkdGh9AgZkYXNoZWR5BHNlZWR9AQR0ZXh0dxRTa2V0Y2ggaXQKaGVyZSA8bm93Pghmb250U2l6ZX0UBW9yZGVyfQYoAQZjYW52YXMNZXhhbXBsZS1pbWFnZQF2AgdlbGVtZW50dg0CaWR3DWV4YW1wbGUtaW1hZ2UEdHlwZXcFaW1hZ2UBeH2EBAF5faYDBXdpZHRofSgGaGVpZ2h0fSgFYW5nbGV9AAZzdHJva2V3A2luawRmaWxsdwRub25lC3N0cm9rZVdpZHRofQIGZGFzaGVkeQRzZWVkfQEGc291cmNld3ZkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQVlBQUFBZkZjU0pBQUFBRFVsRVFWUjQybU5rK005UUR3QURoZ0dBV2pSOWF3QUFBQUJKUlU1RXJrSmdnZz09BW9yZGVyfQcA"
+}

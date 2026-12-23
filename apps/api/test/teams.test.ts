@@ -25,7 +25,7 @@ describe('teams', () => {
     return `${SESSION_COOKIE_NAME}=${sessionCookie!.value}`;
   }
 
-  function request(cookie: string, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) {
+  function request(cookie: string, method: 'GET' | 'POST', url: string, payload?: object) {
     return context.app.inject({ method, url, headers: { cookie }, ...(payload && { payload }) });
   }
 
@@ -113,15 +113,10 @@ describe('teams', () => {
     ]);
   });
 
-  it('lets another member edit the team document without an explicit share', async () => {
+  it('gives other members edit access without an explicit share', async () => {
     const opened = await request(bobCookie, 'GET', `/api/documents/${teamDocumentId}`);
-    const saved = await request(bobCookie, 'PATCH', `/api/documents/${teamDocumentId}`, {
-      contentHtml: '<p>Edited by Bob</p>',
-      version: opened.json().version,
-    });
 
     expect(opened.json().access).toBe('editor');
-    expect(saved.statusCode).toBe(200);
   });
 
   it('hides the team and its documents from non-members', async () => {

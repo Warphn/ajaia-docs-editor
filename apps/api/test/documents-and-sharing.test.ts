@@ -5,7 +5,8 @@ import { createTestApp, type TestContext } from './test-app.js';
 
 /**
  * End-to-end API flow on a real (in-memory) Postgres:
- * Alice creates and edits a document, shares it with Bob as viewer then editor, Carol never sees it.
+ * Alice creates a document, shares it with Bob as viewer then editor, Carol never sees it.
+ * Editing happens over live connections: see collaboration.test.ts.
  */
 describe('documents and sharing', () => {
   let context: TestContext;
@@ -13,7 +14,6 @@ describe('documents and sharing', () => {
   let bobCookie: string;
   let carolCookie: string;
   let documentId: string;
-  let currentVersion: number;
 
   async function signIn(email: string): Promise<string> {
     const response = await context.app.inject({
@@ -26,7 +26,7 @@ describe('documents and sharing', () => {
     return `${SESSION_COOKIE_NAME}=${sessionCookie!.value}`;
   }
 
-  function request(cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) {
+  function request(cookie: string, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {
     return context.app.inject({ method, url, headers: { cookie }, ...(payload && { payload }) });
   }
 
@@ -72,49 +72,21 @@ describe('documents and sharing', () => {
 
       expect(response.statusCode).toBe(201);
       const document = response.json();
-      expect(document).toMatchObject({ title: 'Untitled document', access: 'owner', contentHtml: '', version: 1 });
+      expect(document).toMatchObject({ title: 'Untitled document', access: 'owner', contentHtml: '' });
       documentId = document.id;
-      currentVersion = document.version;
     });
 
     it('rejects an empty title with 400', async () => {
-      const response = await request(aliceCookie, 'PATCH', `/api/documents/${documentId}`, {
-        title: '   ',
-        version: currentVersion,
-      });
+      const response = await request(aliceCookie, 'POST', '/api/documents', { title: '   ' });
 
       expect(response.statusCode).toBe(400);
       expect(response.json().error).toBe('VALIDATION_ERROR');
     });
 
-    it('saves title and sanitized content, bumping the version', async () => {
-      const response = await request(aliceCookie, 'PATCH', `/api/documents/${documentId}`, {
-        title: 'Q3 Roadmap',
-        contentHtml: '<h1>Roadmap</h1><p><strong>Ship</strong> it</p><script>alert(1)</script>',
-        version: currentVersion,
-      });
-
-      expect(response.statusCode).toBe(200);
-      const document = response.json();
-      expect(document.title).toBe('Q3 Roadmap');
-      expect(document.contentHtml).toBe('<h1>Roadmap</h1><p><strong>Ship</strong> it</p>');
-      expect(document.version).toBe(currentVersion + 1);
-      currentVersion = document.version;
-    });
-
-    it('persists the content so reopening returns the same formatting', async () => {
+    it('returns the document when it is opened again', async () => {
       const response = await request(aliceCookie, 'GET', `/api/documents/${documentId}`);
 
-      expect(response.json().contentHtml).toBe('<h1>Roadmap</h1><p><strong>Ship</strong> it</p>');
-    });
-
-    it('returns 409 when saving on top of a stale version', async () => {
-      const response = await request(aliceCookie, 'PATCH', `/api/documents/${documentId}`, {
-        contentHtml: '<p>Overwrite attempt</p>',
-        version: currentVersion - 1,
-      });
-
-      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ id: documentId, title: 'Untitled document', access: 'owner' });
     });
   });
 
@@ -138,30 +110,16 @@ describe('documents and sharing', () => {
       expect(list.owned.some((document: { id: string }) => document.id === documentId)).toBe(false);
     });
 
-    it('lets a viewer read but not edit (403)', async () => {
-      const readResponse = await request(bobCookie, 'GET', `/api/documents/${documentId}`);
-      expect(readResponse.statusCode).toBe(200);
-      expect(readResponse.json().access).toBe('viewer');
+    it('tells a viewer that they can only read, and an editor that they can edit', async () => {
+      const asViewer = await request(bobCookie, 'GET', `/api/documents/${documentId}`);
+      expect(asViewer.json().access).toBe('viewer');
 
-      const editResponse = await request(bobCookie, 'PATCH', `/api/documents/${documentId}`, {
-        contentHtml: '<p>Bob was here</p>',
-        version: currentVersion,
-      });
-      expect(editResponse.statusCode).toBe(403);
-    });
-
-    it('lets an editor save changes after the owner upgrades their role', async () => {
       await request(aliceCookie, 'POST', `/api/documents/${documentId}/shares`, {
         email: 'bob@example.com',
         role: 'editor',
       });
-
-      const editResponse = await request(bobCookie, 'PATCH', `/api/documents/${documentId}`, {
-        contentHtml: '<p>Bob was here</p>',
-        version: currentVersion,
-      });
-      expect(editResponse.statusCode).toBe(200);
-      currentVersion = editResponse.json().version;
+      const asEditor = await request(bobCookie, 'GET', `/api/documents/${documentId}`);
+      expect(asEditor.json().access).toBe('editor');
     });
 
     it('does not let a non-owner manage sharing or delete', async () => {

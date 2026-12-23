@@ -37,6 +37,8 @@ async function start() {
     const resetIfDue = async () => {
       try {
         if (await resetDemoDataIfDue(db, demoResetHours)) {
+          // Whoever still has an old document open finds out that it is gone.
+          app.collaboration.closeAllDocuments();
           app.log.info('Demo data restored');
         }
       } catch (error) {
