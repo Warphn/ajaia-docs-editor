@@ -11,7 +11,7 @@ apps/api/src
   app.ts            buildApp(): plugins, routes, error handler, SPA hosting (used by server and tests)
   server.ts         process entry: config → DB connect + migrate → seed → listen
   config.ts         environment variables
-  db/               schema, connection (Postgres or PGlite), seed
+  db/               schema, connection (Postgres or PGlite), seed, demo reset
   lib/              cross-cutting: access-control, sanitize-html, authentication, errors
   modules/
     auth/           login, logout, me
@@ -21,6 +21,7 @@ apps/api/src
     imports/        file → HTML converters + multipart route
     templates/      template catalog (in code) + list route
     canvas/         whiteboard scene per document (load/save)
+    demo/           public demo settings for the sign-in page
     users/          public user schema, email normalization
 ```
 
@@ -28,7 +29,7 @@ Each module has `*.routes.ts` (HTTP + schemas, thin) and `*.service.ts` (busines
 
 ## Routes
 
-All routes except login/logout/health require the session cookie.
+All routes except login/logout/demo/health require the session cookie.
 
 | Method | Path | Who | Description |
 |---|---|---|---|
@@ -51,6 +52,7 @@ All routes except login/logout/health require the session cookie.
 | POST | `/api/teams` | signed in | Create a team (creator becomes its first member) |
 | POST | `/api/teams/:id/members` | team member | Add a member by email |
 | GET | `/api/teams/:id/documents` | team member | The team's documents (members can edit all of them) |
+| GET | `/api/demo` | anyone | Public demo settings (hours between restores, `null` when off) |
 | GET | `/api/health` | anyone | Health check (used by Render) |
 
 ## Error contract

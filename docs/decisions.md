@@ -127,3 +127,10 @@ Excalidraw 0.18.1 pins older versions of `mermaid`/`langium`/`lodash-es` (used o
 - **Alternatives:** a paid Render database (a monthly cost for a demo); moving the API to Neon Functions as well (split deployment, cross-origin login, a newer product); Supabase.
 - **Tradeoffs:** a second account and one manual step on deploy. Neon suspends an idle database, so the first query after a pause is slower.
 - **Details:** the driver closes unused connections after 60 seconds, before Neon suspends the database and drops them. The connection is direct rather than pooled, because there is one instance with at most five connections.
+
+### 23. Daily reset of the public demo
+- **Context:** anyone can sign in with the demo accounts, so one visitor could delete the examples or leave something offensive for the next.
+- **Decision:** with `DEMO_RESET_HOURS` set, the API deletes the demo accounts and seeds them again once the interval has passed. It checks at startup, which is when a sleeping free instance wakes up, and hourly while awake. The sign-in page tells visitors.
+- **Alternatives:** a scheduled job (another service to run, and it would wake the app for nobody); a private copy of the data per visitor (best isolation, but it breaks the demo of sharing between two browsers); read-only accounts (nothing left to try).
+- **Tradeoffs:** a document open during a reset stops saving. Vandalism can stay visible for up to a day.
+- **Details:** accounts keep their ids, so sessions survive. Their creation date marks the last reset, so no table is needed. A row lock keeps two instances from resetting at once. It is off by default because it deletes data.

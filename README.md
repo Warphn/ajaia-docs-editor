@@ -6,7 +6,7 @@
 
 ![Writing in a document, dragging a sketch from the canvas onto the page and opening the share dialog](docs/screenshots/demo.gif)
 
-**[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up.
+**[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up. The accounts are public, so the examples are restored about once a day.
 
 ## What it does
 
@@ -40,7 +40,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 138 tests, API and web
+npm test         # 149 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try sharing, sign in as two people in different browsers.
@@ -63,7 +63,7 @@ The app runs as one free [Render](https://render.com) web service, with the data
 1. Create a Neon project and copy its **direct** connection string (connection pooling off).
 2. On Render, choose **New → Blueprint** and select this repository. Paste the string when asked for `DATABASE_URL`. If the service already exists, set the variable under **Environment** instead.
 
-Migrations and demo data are applied on startup.
+Migrations and demo data are applied on startup. On a public demo, set `DEMO_RESET_HOURS=24` to restore the examples daily. This **deletes** everything created with the demo accounts, so it is off by default.
 
 ## Limits and next steps
 

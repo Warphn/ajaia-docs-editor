@@ -83,3 +83,4 @@ Effective access = `owner` if `documents.owner_id = user`, else `editor` if the 
 
 - Migrations are generated from the schema: `npm run db:generate -w apps/api` → `apps/api/drizzle/`. They are applied automatically on startup.
 - The seed ([`seed.ts`](../../apps/api/src/db/seed.ts)) is idempotent: it creates the three demo users if missing, plus a welcome document with a canvas sketch (owned by Alice, Bob can edit) and an RFC (owned by Bob, Alice can view). Their content is in [`demo-content.ts`](../../apps/api/src/db/demo-content.ts). Demo teams (**Mobile app**: Alice + Bob, **Platform**: Alice + Carol, one document each) are created when no team exists, so they also appear on an existing database. Disable with `SEED_DEMO_DATA=false`.
+- With `DEMO_RESET_HOURS` set, [`demo-reset.ts`](../../apps/api/src/db/demo-reset.ts) deletes and re-creates the demo accounts once the interval has passed ([decision 23](../decisions.md#23-daily-reset-of-the-public-demo)).
