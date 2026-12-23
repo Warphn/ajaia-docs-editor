@@ -1,24 +1,23 @@
 import { personColor, type Person } from '../live/presence';
 import { initialsOf } from './Avatar';
 
-const MAX_SHOWN = 3;
 const CIRCLE_CLASSES =
   'inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-sheet text-[10px] font-semibold';
 
 /** Who else has the document open, in the color of their text cursor. */
-export function PeopleHere({ people }: { people: readonly Person[] }) {
+export function PeopleHere({ people, maxShown }: { people: readonly Person[]; maxShown: number }) {
   if (people.length === 0) {
     return null;
   }
-  const hiddenPeople = people.slice(MAX_SHOWN);
+  const hiddenPeople = people.slice(maxShown);
   return (
     <ul aria-label="Also in this document" className="flex shrink-0 -space-x-2">
-      {people.slice(0, MAX_SHOWN).map(({ id, name }) => (
-        <li key={id} title={name}>
-          <span aria-hidden="true" className={`${CIRCLE_CLASSES} text-white`} style={{ backgroundColor: personColor(id) }}>
-            {initialsOf(name)}
+      {people.slice(0, maxShown).map((person) => (
+        <li key={person.id} title={person.name}>
+          <span aria-hidden="true" className={`${CIRCLE_CLASSES} text-white`} style={{ backgroundColor: personColor(person) }}>
+            {initialsOf(person.name)}
           </span>
-          <span className="sr-only">{name}</span>
+          <span className="sr-only">{person.name}</span>
         </li>
       ))}
       {hiddenPeople.length > 0 && (

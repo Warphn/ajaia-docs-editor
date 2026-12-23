@@ -56,17 +56,21 @@ describe('otherPeople', () => {
   it('lists each person once, without the one looking', () => {
     const states = new Map([
       [1, { user: { id: 'me', name: 'Me' } }],
-      [2, { user: { id: 'bob', name: 'Bob' } }],
-      [3, { user: { id: 'bob', name: 'Bob' } }],
-      [4, { user: { id: 'alice', name: 'Alice' } }],
+      [2, { user: { id: 'bob', name: 'Bob', colorIndex: 1 } }],
+      [3, { user: { id: 'bob', name: 'Bob', colorIndex: 1 } }],
+      [4, { user: { id: 'alice', name: 'Alice', colorIndex: 2 } }],
       [5, {}],
     ]);
-    expect(otherPeople(states, 'me')).toEqual([{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }]);
+    expect(otherPeople(states, 'me')).toEqual([
+      { id: 'alice', name: 'Alice', colorIndex: 2 },
+      { id: 'bob', name: 'Bob', colorIndex: 1 },
+    ]);
   });
 
-  it('always gives a person the same color', () => {
-    expect(personColor('alice')).toBe(personColor('alice'));
-    expect(personColor('alice')).toMatch(/^#[0-9a-f]{6}$/);
+  it('has a color for everyone, even in a crowd', () => {
+    const colorOf = (colorIndex: number) => personColor({ colorIndex });
+    expect(new Set([0, 1, 2, 3, 4, 5, 6, 7].map(colorOf)).size).toBe(8);
+    expect(colorOf(8)).toBe(colorOf(0));
   });
 });
 

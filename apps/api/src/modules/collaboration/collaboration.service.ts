@@ -20,6 +20,8 @@ const RECONNECT = { code: 4205, reason: 'Reset Connection' };
 /** Sent to the client when it may not open the document (handled in apps/web/src/live). */
 export type RefusalReason = 'unauthenticated' | 'not-found';
 
+const NO_COLOR = -1;
+
 export interface LiveSocket {
   send: (data: string | ArrayBufferLike | Blob | ArrayBufferView) => void;
   close: (code?: number, reason?: string) => void;
@@ -32,6 +34,8 @@ interface Visitor {
   userId: string | null;
   documentId: string | null;
   userName: string;
+  /** Position in the browser's list of colors (apps/web/src/live/presence.ts). */
+  colorIndex: number;
   /** Id of the tab in the presence list, which it may only use for itself. */
   presenceId: number | null;
 }
@@ -57,6 +61,23 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
   const store = createLiveDocumentStore(db);
   const visitors = new Set<Visitor>();
 
+  /** Everyone in a document gets a different color, and keeps it while others come and go. */
+  function chooseColor(visitor: Visitor): number {
+    const others = [...visitors].filter(
+      (other) => other !== visitor && other.documentId === visitor.documentId && other.colorIndex !== NO_COLOR,
+    );
+    const ownOtherTab = others.find(({ userId }) => userId === visitor.userId);
+    if (ownOtherTab) {
+      return ownOtherTab.colorIndex;
+    }
+    const usedColors = new Set(others.map(({ colorIndex }) => colorIndex));
+    let colorIndex = 0;
+    while (usedColors.has(colorIndex)) {
+      colorIndex += 1;
+    }
+    return colorIndex;
+  }
+
   async function authenticate(visitor: Visitor, documentName: string): Promise<{ isReadOnly: boolean }> {
     if (visitor.userId === null) {
       refuse('unauthenticated');
@@ -70,6 +91,7 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
       const { access } = await loadAccessibleDocument(db, visitor.userId, documentName);
       const [user] = await db.select({ name: users.name }).from(users).where(eq(users.id, visitor.userId));
       visitor.userName = user?.name ?? '';
+      visitor.colorIndex = chooseColor(visitor);
       return { isReadOnly: !canEdit(access) };
     } catch (error) {
       if (error instanceof AppError && error.statusCode === 404) {
@@ -94,7 +116,7 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
       guardContent(document);
     },
 
-    // Names come from the session, not from the browser, so nobody can appear as someone else.
+    // Names and colors come from the server, not from the browser, so nobody can appear as someone else.
     async beforeHandleAwareness({ context, states, removedClients }) {
       if (!context) {
         return;
@@ -103,7 +125,7 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
       visitor.presenceId ??= [...states.keys()][0] ?? null;
       for (const [presenceId, state] of states) {
         if (presenceId === visitor.presenceId) {
-          state.user = { id: visitor.userId, name: visitor.userName };
+          state.user = { id: visitor.userId, name: visitor.userName, colorIndex: visitor.colorIndex };
         } else {
           states.delete(presenceId);
         }
@@ -127,7 +149,7 @@ export function createCollaborationService({ db, storeDelayMs = STORE_DELAY_MS }
   return {
     /** Connects a browser tab. `userId` is null when it has no valid session. */
     connect(socket: LiveSocket, request: Request, userId: string | null) {
-      const visitor: Visitor = { socket, userId, documentId: null, userName: '', presenceId: null };
+      const visitor: Visitor = { socket, userId, documentId: null, userName: '', colorIndex: NO_COLOR, presenceId: null };
       visitors.add(visitor);
       const connection = hocuspocus.handleConnection(socket, request, { visitor });
       return {

@@ -25,23 +25,23 @@ export function AppHeader({ children }: { children?: ReactNode }) {
         <Link to="/documents" aria-label="All documents" className="shrink-0 rounded-md">
           <Wordmark compactOnMobile />
         </Link>
-        <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{children}</div>
         {currentUser && (
           <div className="flex shrink-0 items-center gap-2">
             <span className="hidden items-center gap-2 text-sm sm:flex" title={currentUser.email}>
               <Avatar name={currentUser.name} size="sm" />
               {currentUser.name}
             </span>
-            {/* With a title in the header (editor), small screens need the room: the toggle stays on the list. */}
-            <span className={children ? 'hidden sm:block' : undefined}>
+            {/* With a title in the header (editor), small screens need the room: these stay on the list. */}
+            <span className={children ? 'hidden items-center gap-2 sm:flex' : 'flex items-center gap-2'}>
               <Button variant="ghost" onClick={toggleTheme} aria-label={nextThemeLabel} title={nextThemeLabel} className="px-2">
                 {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
               </Button>
+              <Button variant="ghost" onClick={signOut} disabled={logout.isPending} aria-label="Sign out" className="px-2 sm:px-3.5">
+                <LogOut size={16} aria-hidden="true" className="sm:hidden" />
+                <span className="hidden sm:inline">Sign out</span>
+              </Button>
             </span>
-            <Button variant="ghost" onClick={signOut} disabled={logout.isPending} aria-label="Sign out" className="px-2 sm:px-3.5">
-              <LogOut size={16} aria-hidden="true" className="sm:hidden" />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
           </div>
         )}
       </div>

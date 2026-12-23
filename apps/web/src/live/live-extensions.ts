@@ -13,7 +13,7 @@ export function createSharedContentExtension(content: XmlFragment, undoManager: 
 function renderCaret(person: Partial<Person>): HTMLElement {
   const caret = document.createElement('span');
   caret.className = 'person-caret';
-  caret.style.setProperty('--person-color', personColor(person.id ?? ''));
+  caret.style.setProperty('--person-color', personColor(person));
   const label = document.createElement('span');
   label.className = 'person-caret-label';
   label.textContent = person.name ?? '';
@@ -29,7 +29,7 @@ export function createPresenceExtension(provider: unknown, ownUserId: string): E
     render: renderCaret,
     selectionRender: (person) => ({
       class: 'person-selection',
-      style: `--person-color: ${personColor((person as Partial<Person>).id ?? '')}`,
+      style: `--person-color: ${personColor(person as Partial<Person>)}`,
     }),
   });
 }

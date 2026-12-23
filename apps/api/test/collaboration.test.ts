@@ -271,6 +271,19 @@ describe('live editing', () => {
       expect(bobSeenByAlice()).toMatchObject({ name: 'Bob Chen' });
     });
 
+    it('gives each person a color of their own, the same in all their tabs', async () => {
+      await share('viewer');
+      const clients = await Promise.all([open('alice'), open('alice'), open('bob')]);
+      clients.forEach((client) => client.provider.setAwarenessField('cursor', null));
+      const [alice, aliceInOtherTab, bob] = clients;
+      // Seen from another browser, because the server does not send a person back to themselves.
+      const colorOf = (client: LiveClient) =>
+        ((client === bob ? alice : bob).provider.awareness!.getStates().get(client.liveDocument.clientID)?.user as { colorIndex?: number } | undefined)?.colorIndex;
+      await waitUntil(() => clients.every((client) => colorOf(client) !== undefined), 'everyone is listed');
+      expect(colorOf(aliceInOtherTab)).toBe(colorOf(alice));
+      expect(colorOf(bob)).not.toBe(colorOf(alice));
+    });
+
     it('removes someone from the list when they leave', async () => {
       await share('viewer');
       const [alice, bob] = await Promise.all([open('alice'), open('bob')]);

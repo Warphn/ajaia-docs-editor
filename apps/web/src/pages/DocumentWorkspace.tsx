@@ -144,11 +144,12 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
         </Link>
         <DocumentTitle pageDetails={session.pageDetails} canEdit={canEdit} />
         {canEdit && <SaveStatusIndicator isOffline={state.isOffline} isSaving={state.isSaving} />}
-        <PeopleHere people={state.people} />
-        {document.access !== 'owner' && <AccessBadge access={document.access} />}
+        <PeopleHere people={state.people} maxShown={isCanvasLayout ? 3 : 1} />
+        {/* Small screens keep the room for the title; viewers also get a notice above the page. */}
+        {document.access !== 'owner' && isCanvasLayout && <AccessBadge access={document.access} />}
         {/* The canvas layout has its own export buttons in the page controls. */}
         {!isCanvasLayout && <ExportMenu onExportPdf={printPage} onExportMarkdown={exportMarkdown} />}
-        <Button variant={document.access === 'owner' ? 'primary' : 'secondary'} onClick={() => setIsShareDialogOpen(true)}>
+        <Button variant={document.access === 'owner' ? 'primary' : 'secondary'} onClick={() => setIsShareDialogOpen(true)} aria-label="Share" className="shrink-0">
           <Share2 size={16} aria-hidden="true" />
           <span className="hidden sm:inline">Share</span>
         </Button>
