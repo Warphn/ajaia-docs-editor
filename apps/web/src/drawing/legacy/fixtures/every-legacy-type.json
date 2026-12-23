@@ -1,0 +1,25 @@
+{
+  "elements": [
+    { "id": "frame", "type": "frame", "x": 0, "y": 0, "width": 600, "height": 400, "angle": 0, "strokeColor": "#bbbbbb", "backgroundColor": "transparent", "strokeWidth": 2, "seed": 11, "name": "Release plan" },
+    { "id": "magic-frame", "type": "magicframe", "x": 620, "y": 0, "width": 200, "height": 100, "angle": 0, "strokeColor": "#1e1e1e", "backgroundColor": "transparent", "seed": 12, "name": null },
+    { "id": "rectangle", "type": "rectangle", "x": 20, "y": 40, "width": 160, "height": 80, "angle": 0, "strokeColor": "#1e1e1e", "backgroundColor": "#ffec99", "fillStyle": "hachure", "strokeWidth": 2, "strokeStyle": "solid", "roughness": 1, "opacity": 100, "seed": 13 },
+    { "id": "rectangle-label", "type": "text", "x": 30, "y": 68, "width": 140, "height": 22.5, "angle": 0, "strokeColor": "#1e1e1e", "text": "Write the\nspec", "originalText": "Write the spec", "fontSize": 18, "containerId": "rectangle", "textAlign": "center", "seed": 14 },
+    { "id": "diamond", "type": "diamond", "x": 320, "y": 30, "width": 140, "height": 100, "angle": 0, "strokeColor": "#2f9e44", "backgroundColor": "#b2f2bb", "strokeWidth": 1, "strokeStyle": "dashed", "seed": 15 },
+    { "id": "ellipse", "type": "ellipse", "x": 320, "y": 220, "width": 140, "height": 90, "angle": 0.5235987755982988, "strokeColor": "#1971c2", "backgroundColor": "#a5d8ff", "strokeWidth": 4, "strokeStyle": "dotted", "seed": 16 },
+    { "id": "arrow", "type": "arrow", "x": 186, "y": 80, "width": 128, "height": 0, "angle": 0, "strokeColor": "#1e1e1e", "points": [[0, 0], [128, 0]], "startArrowhead": null, "endArrowhead": "arrow", "startBinding": { "elementId": "rectangle", "focus": 0, "gap": 6 }, "endBinding": { "elementId": "diamond", "focus": 0, "gap": 6 }, "seed": 17 },
+    { "id": "arrow-label", "type": "text", "x": 225, "y": 68, "width": 50, "height": 20, "angle": 0, "strokeColor": "#e03131", "text": "then", "originalText": "then", "fontSize": 16, "containerId": "arrow", "textAlign": "center", "seed": 18 },
+    { "id": "backwards-arrow", "type": "arrow", "x": 390, "y": 214, "width": 0, "height": 78, "angle": 0, "strokeColor": "#e03131", "points": [[0, 0], [0, -78]], "startArrowhead": "arrow", "endArrowhead": null, "startBinding": { "elementId": "ellipse", "focus": 0, "gap": 6 }, "endBinding": { "elementId": "diamond", "focus": 0, "gap": 6 }, "seed": 19 },
+    { "id": "polygon", "type": "line", "x": 100, "y": 200, "width": 80, "height": 60, "angle": 0, "strokeColor": "#f08c00", "backgroundColor": "#ffd8a8", "points": [[0, 0], [40, 60], [-40, 60], [0, 0]], "startArrowhead": null, "endArrowhead": null, "seed": 20 },
+    { "id": "freedraw", "type": "freedraw", "x": 40, "y": 330, "width": 60, "height": 20, "angle": 0, "strokeColor": "#6741d9", "points": [[0, 0], [20.04, -10.06], [60, 10]], "pressures": [0.2, 0.6, 0.9], "simulatePressure": false, "seed": 21 },
+    { "id": "image", "type": "image", "x": 620, "y": 120, "width": 40, "height": 40, "angle": 0, "fileId": "picture", "scale": [1, 1], "seed": 22 },
+    { "id": "lost-image", "type": "image", "x": 700, "y": 120, "width": 120, "height": 80, "angle": 0, "fileId": "gone", "seed": 23 },
+    { "id": "embed", "type": "embeddable", "x": 620, "y": 220, "width": 300, "height": 200, "angle": 0, "strokeColor": "transparent", "link": "https://example.com/video", "seed": 24 },
+    { "id": "empty-iframe", "type": "iframe", "x": 620, "y": 440, "width": 100, "height": 60, "angle": 0, "strokeColor": "#1e1e1e", "link": null, "seed": 25 },
+    { "id": "note", "type": "text", "x": 40, "y": 420, "width": 120, "height": 25, "angle": 0, "strokeColor": "#c2255c", "text": "Ship on Friday", "originalText": "Ship on Friday", "fontSize": 20, "containerId": null, "textAlign": "left", "seed": 26 },
+    { "id": "removed", "type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "isDeleted": true, "seed": 27 }
+  ],
+  "files": {
+    "picture": { "id": "picture", "mimeType": "image/png", "created": 1, "dataURL": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }
+  },
+  "pagePosition": { "x": -24, "y": 12 }
+}

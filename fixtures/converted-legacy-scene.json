@@ -1,0 +1,301 @@
+{
+  "version": 2,
+  "elements": [
+    {
+      "id": "frame",
+      "x": 0,
+      "y": 0,
+      "width": 600,
+      "height": 400,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 11,
+      "type": "rectangle",
+      "label": "Release plan",
+      "fontSize": 18
+    },
+    {
+      "id": "magic-frame",
+      "x": 620,
+      "y": 0,
+      "width": 200,
+      "height": 100,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 12,
+      "type": "rectangle",
+      "label": "",
+      "fontSize": 18
+    },
+    {
+      "id": "rectangle",
+      "x": 20,
+      "y": 40,
+      "width": 160,
+      "height": 80,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "yellow",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 13,
+      "type": "rectangle",
+      "label": "Write the spec",
+      "fontSize": 18
+    },
+    {
+      "id": "diamond",
+      "x": 320,
+      "y": 30,
+      "width": 140,
+      "height": 100,
+      "angle": 0,
+      "stroke": "green",
+      "fill": "green",
+      "strokeWidth": 1,
+      "dashed": true,
+      "seed": 15,
+      "type": "diamond",
+      "label": "",
+      "fontSize": 18
+    },
+    {
+      "id": "ellipse",
+      "x": 320,
+      "y": 220,
+      "width": 140,
+      "height": 90,
+      "angle": 30,
+      "stroke": "blue",
+      "fill": "blue",
+      "strokeWidth": 4,
+      "dashed": true,
+      "seed": 16,
+      "type": "ellipse",
+      "label": "",
+      "fontSize": 18
+    },
+    {
+      "id": "arrow",
+      "x": 186,
+      "y": 80,
+      "width": 128,
+      "height": 0,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 17,
+      "type": "arrow",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          128,
+          0
+        ]
+      ],
+      "startId": "rectangle",
+      "endId": "diamond"
+    },
+    {
+      "id": "arrow-label",
+      "x": 232.4,
+      "y": 68,
+      "width": 35.2,
+      "height": 20,
+      "angle": 0,
+      "stroke": "red",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 18,
+      "type": "text",
+      "text": "then",
+      "fontSize": 16
+    },
+    {
+      "id": "backwards-arrow",
+      "x": 390,
+      "y": 136,
+      "width": 0,
+      "height": 78,
+      "angle": 0,
+      "stroke": "red",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 19,
+      "type": "arrow",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          78
+        ]
+      ],
+      "startId": "diamond",
+      "endId": "ellipse"
+    },
+    {
+      "id": "polygon",
+      "x": 60,
+      "y": 200,
+      "width": 80,
+      "height": 60,
+      "angle": 0,
+      "stroke": "orange",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 20,
+      "type": "line",
+      "points": [
+        [
+          40,
+          0
+        ],
+        [
+          80,
+          60
+        ],
+        [
+          0,
+          60
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "startId": null,
+      "endId": null
+    },
+    {
+      "id": "freedraw",
+      "x": 40,
+      "y": 319.94,
+      "width": 60,
+      "height": 20.06,
+      "angle": 0,
+      "stroke": "blue",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 21,
+      "type": "pencil",
+      "points": [
+        [
+          0,
+          10.1,
+          0.2
+        ],
+        [
+          20,
+          0,
+          0.6
+        ],
+        [
+          60,
+          20.1,
+          0.9
+        ]
+      ]
+    },
+    {
+      "id": "image",
+      "x": 620,
+      "y": 120,
+      "width": 40,
+      "height": 40,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 22,
+      "type": "image",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    },
+    {
+      "id": "lost-image",
+      "x": 700,
+      "y": 120,
+      "width": 120,
+      "height": 80,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": true,
+      "seed": 23,
+      "type": "rectangle",
+      "label": "Missing image",
+      "fontSize": 18
+    },
+    {
+      "id": "embed",
+      "x": 620,
+      "y": 220,
+      "width": 275,
+      "height": 25,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 24,
+      "type": "text",
+      "text": "https://example.com/video",
+      "fontSize": 20
+    },
+    {
+      "id": "empty-iframe",
+      "x": 620,
+      "y": 440,
+      "width": 100,
+      "height": 60,
+      "angle": 0,
+      "stroke": "ink",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 25,
+      "type": "rectangle",
+      "label": "",
+      "fontSize": 18
+    },
+    {
+      "id": "note",
+      "x": 40,
+      "y": 420,
+      "width": 154,
+      "height": 25,
+      "angle": 0,
+      "stroke": "red",
+      "fill": "none",
+      "strokeWidth": 2,
+      "dashed": false,
+      "seed": 26,
+      "type": "text",
+      "text": "Ship on Friday",
+      "fontSize": 20
+    }
+  ],
+  "pagePosition": {
+    "x": -24,
+    "y": 12
+  }
+}
