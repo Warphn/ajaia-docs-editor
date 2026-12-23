@@ -90,7 +90,7 @@ export function TeamMembersDialog({ team, isOpen, onClose }: TeamMembersDialogPr
           id="member-email"
           type="email"
           required
-          placeholder="teammate@ajaia.dev"
+          placeholder="teammate@example.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           className={inputClasses}

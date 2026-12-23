@@ -1,35 +1,21 @@
 import { hash } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { RFC_DOCUMENT_HTML, WELCOME_CANVAS_SCENE, WELCOME_DOCUMENT_HTML } from './demo-content.js';
 import { documents, documentShares, teamMembers, teams, users } from './schema.js';
 
 /** Shared password for every demo account. Documented in the README and on the login page. */
 export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_USERS = [
-  { email: 'alice@ajaia.dev', name: 'Alice Martins' },
-  { email: 'bob@ajaia.dev', name: 'Bob Chen' },
-  { email: 'carol@ajaia.dev', name: 'Carol Silva' },
+  { email: 'alice@example.com', name: 'Alice Martins' },
+  { email: 'bob@example.com', name: 'Bob Chen' },
+  { email: 'carol@example.com', name: 'Carol Silva' },
 ] as const;
-
-const WELCOME_DOCUMENT_HTML = `
-<h1>Welcome to Ajaia Docs</h1>
-<p>This document is owned by <strong>Alice</strong> and shared with <strong>Bob</strong> as an <em>editor</em>.</p>
-<h2>Try it out</h2>
-<ul>
-  <li>Format text with <strong>bold</strong>, <em>italic</em> and <u>underline</u>.</li>
-  <li>Use headings and lists to structure your notes.</li>
-  <li>Open the <strong>Share</strong> dialog to grant access to a teammate.</li>
-</ul>
-<ol>
-  <li>Sign in as Bob in another browser.</li>
-  <li>Find this document under <em>Shared with me</em>.</li>
-</ol>
-`.trim();
 
 /**
  * Creates the demo accounts that do not exist yet. Safe to run on every startup.
- * The welcome document is only created together with Alice, so it is never duplicated.
+ * Personal documents are only created together with Alice, so they are never duplicated.
  */
 export async function seedDemoData(db: Database): Promise<void> {
   const passwordHash = await hash(DEMO_PASSWORD, 10);
@@ -48,7 +34,7 @@ export async function seedDemoData(db: Database): Promise<void> {
       .values({ ...demoUser, passwordHash })
       .returning({ id: users.id });
     userIdsByEmail.set(demoUser.email, createdUser!.id);
-    if (demoUser.email === 'alice@ajaia.dev') {
+    if (demoUser.email === 'alice@example.com') {
       aliceWasCreated = true;
     }
   }
@@ -62,16 +48,32 @@ export async function seedDemoData(db: Database): Promise<void> {
   const [welcomeDocument] = await db
     .insert(documents)
     .values({
-      ownerId: userIdsByEmail.get('alice@ajaia.dev')!,
-      title: 'Welcome to Ajaia Docs',
+      ownerId: userIdsByEmail.get('alice@example.com')!,
+      title: 'Welcome to Dofa',
       contentHtml: WELCOME_DOCUMENT_HTML,
+      canvasScene: WELCOME_CANVAS_SCENE,
     })
     .returning({ id: documents.id });
 
   await db.insert(documentShares).values({
     documentId: welcomeDocument!.id,
-    userId: userIdsByEmail.get('bob@ajaia.dev')!,
+    userId: userIdsByEmail.get('bob@example.com')!,
     role: 'editor',
+  });
+
+  const [rfcDocument] = await db
+    .insert(documents)
+    .values({
+      ownerId: userIdsByEmail.get('bob@example.com')!,
+      title: 'RFC: Idempotent payment webhooks',
+      contentHtml: RFC_DOCUMENT_HTML,
+    })
+    .returning({ id: documents.id });
+
+  await db.insert(documentShares).values({
+    documentId: rfcDocument!.id,
+    userId: userIdsByEmail.get('alice@example.com')!,
+    role: 'viewer',
   });
 }
 
@@ -79,9 +81,9 @@ export async function seedDemoData(db: Database): Promise<void> {
 const DEMO_TEAMS = [
   {
     name: 'Mobile app',
-    memberEmails: ['alice@ajaia.dev', 'bob@ajaia.dev'],
+    memberEmails: ['alice@example.com', 'bob@example.com'],
     document: {
-      ownerEmail: 'bob@ajaia.dev',
+      ownerEmail: 'bob@example.com',
       title: 'Mobile app — release checklist',
       contentHtml:
         '<h1>Release checklist</h1><p>Shared with everyone in the <strong>Mobile app</strong> team.</p>' +
@@ -90,9 +92,9 @@ const DEMO_TEAMS = [
   },
   {
     name: 'Platform',
-    memberEmails: ['alice@ajaia.dev', 'carol@ajaia.dev'],
+    memberEmails: ['alice@example.com', 'carol@example.com'],
     document: {
-      ownerEmail: 'carol@ajaia.dev',
+      ownerEmail: 'carol@example.com',
       title: 'Platform — on-call handbook',
       contentHtml:
         '<h1>On-call handbook</h1><p>Shared with everyone in the <strong>Platform</strong> team.</p>' +

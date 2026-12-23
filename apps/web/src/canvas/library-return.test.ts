@@ -9,16 +9,16 @@ describe('nameWindowForLibraryReturns', () => {
     nameWindowForLibraryReturns(firstTab);
     nameWindowForLibraryReturns(secondTab);
 
-    expect(firstTab.name).toMatch(/^ajaia-docs-/);
-    expect(secondTab.name).toMatch(/^ajaia-docs-/);
+    expect(firstTab.name).toMatch(/^dofa-/);
+    expect(secondTab.name).toMatch(/^dofa-/);
     expect(firstTab.name).not.toBe(secondTab.name);
   });
 
   it('keeps an existing name, so reopening the canvas in the same tab keeps the same target', () => {
-    const tab = { name: 'ajaia-docs-existing' };
+    const tab = { name: 'dofa-existing' };
 
     nameWindowForLibraryReturns(tab);
 
-    expect(tab.name).toBe('ajaia-docs-existing');
+    expect(tab.name).toBe('dofa-existing');
   });
 });

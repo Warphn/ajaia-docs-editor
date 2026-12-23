@@ -44,7 +44,7 @@ export const sharesRoutes: FastifyPluginAsyncZod<SharesRoutesOptions> = async (a
         security: sessionSecurity,
         params: documentIdParamsSchema,
         body: z.object({
-          email: z.email().describe('Email of the user to share with, e.g. bob@ajaia.dev'),
+          email: z.email().describe('Email of the user to share with, e.g. bob@example.com'),
           role: shareRoleSchema,
         }),
         response: {

@@ -4,7 +4,7 @@ import { SESSION_COOKIE_NAME } from '../src/lib/authentication.js';
 import { MAX_IMPORT_FILE_BYTES } from '../src/modules/imports/file-to-html.js';
 import { createTestApp, type TestContext } from './test-app.js';
 
-const BOUNDARY = '----AjaiaTestBoundary';
+const BOUNDARY = '----DofaTestBoundary';
 
 function multipartFile(fileName: string, content: Buffer) {
   const head = Buffer.from(
@@ -27,7 +27,7 @@ describe('POST /api/documents/import', () => {
     const login = await context.app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: 'carol@ajaia.dev', password: DEMO_PASSWORD },
+      payload: { email: 'carol@example.com', password: DEMO_PASSWORD },
     });
     cookie = `${SESSION_COOKIE_NAME}=${login.cookies[0]!.value}`;
   });

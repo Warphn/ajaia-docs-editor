@@ -4,15 +4,11 @@ Guidance for Claude when working in this repository.
 
 ## Context
 
-This repository is a submission for the **Ajaia AI-Native Assessment**. It is time-bound and evaluates:
+**Dofa** ("Do faster") is a document editor for product and engineering teams, maintained as a **portfolio project**. Visitors judge it by the live demo, the README and the code.
 
-1. **AI Leverage** – how AI accelerates and improves the output (prompting, decomposition, iteration).
-2. **Execution Quality** – clear, accurate, useful output delivered within constraints and ambiguity.
-3. **Decision-Making** – explicit tradeoffs, prioritization, real-world practicality.
-4. **Communication** – structured, readable, stakeholder-ready.
+Optimize for **real-world execution, not perfection**: ship a working, well-scoped change first, then improve. When something is ambiguous, pick a reasonable assumption and record it in the docs.
 
-Optimize for **real-world execution, not perfection**: ship a working, well-scoped solution first, then improve.
-If the assignment brief is available in the repo, read it before planning. Where the brief is ambiguous, pick a reasonable assumption, record it in the docs, and move on.
+Deployment: Render (app, service name `ajaia-docs`, do not rename) and Neon (database). A push to `main` deploys.
 
 ## Language
 
@@ -67,27 +63,17 @@ docs/
 
 Add or remove modules as the project requires. Each doc should state decisions **and the reasoning/tradeoffs** behind them.
 
-## Showing the Process (required by the assessment)
+## Showing the Process
 
-The evaluators want to see *how* the work was done, not only the result. Maintain `docs/ai-process.md` with:
+`docs/ai-process.md` explains how the project is built with AI: the split of work, what was corrected and why, and how it was verified. Add an entry when something instructive happens; keep it honest and short.
 
-- How the problem was decomposed into tasks.
-- Key prompts/instructions used and which model/tool handled each step (e.g. Opus for planning, another model for implementation).
-- Iterations: what was tried, what was corrected, and why.
-- Assumptions made due to ambiguity.
-- What was deliberately left out of scope given the time limit, and what would come next.
+## README
 
-Update it as work progresses, not only at the end.
-
-## Submission Format
-
-- **The GitHub repository is the submission.** All deliverables are structured Markdown rendered by GitHub.
-- `README.md` is the entry point: a short overview, how to run and test, a dedicated **API Documentation (Swagger)** section with the Swagger UI URL, and a section index linking (relative links) to every doc in `docs/`.
-- Everything must render correctly on GitHub: relative links, embedded images/SVGs, Mermaid for simple inline diagrams if useful.
-- Include reasoning where relevant; avoid unnecessary verbosity.
-- The `README.md` must let a reviewer understand, run, and test the project in a few minutes.
+- `README.md` is the entry point: demo GIF, what it does, engineering highlights, how to run and test, a dedicated **API Documentation (Swagger)** section with the URL, and links to every doc in `docs/`.
+- Everything must render on GitHub: relative links, images, Mermaid.
+- Keep the demo GIF and screenshots in sync with the UI.
 
 ## Git
 
-- Git history is part of the evidence of process. Commit in **small, meaningful steps** with clear messages (Conventional Commits, e.g. `feat: add user registration endpoint`).
+- Commit in **small, meaningful steps** with clear messages (Conventional Commits, e.g. `feat: add user registration endpoint`).
 - Never commit secrets; provide a `.env.example` instead.

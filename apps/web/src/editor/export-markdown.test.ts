@@ -42,11 +42,11 @@ describe('documentHtmlToMarkdown', () => {
 
   it('converts links, quotes, rules and images', () => {
     const html =
-      '<blockquote><p>Quoted</p></blockquote><hr><p><a href="https://ajaia.dev">Site</a></p>' +
+      '<blockquote><p>Quoted</p></blockquote><hr><p><a href="https://example.com">Site</a></p>' +
       '<img src="data:image/svg+xml;base64,PHN2Zy8+" alt="Drawing">';
 
     expect(documentHtmlToMarkdown(html)).toBe(
-      '> Quoted\n\n---\n\n[Site](https://ajaia.dev)\n\n![Drawing](data:image/svg+xml;base64,PHN2Zy8+)',
+      '> Quoted\n\n---\n\n[Site](https://example.com)\n\n![Drawing](data:image/svg+xml;base64,PHN2Zy8+)',
     );
   });
 

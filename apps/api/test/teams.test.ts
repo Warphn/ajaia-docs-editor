@@ -31,9 +31,9 @@ describe('teams', () => {
 
   beforeAll(async () => {
     context = await createTestApp();
-    aliceCookie = await signIn('alice@ajaia.dev');
-    bobCookie = await signIn('bob@ajaia.dev');
-    carolCookie = await signIn('carol@ajaia.dev');
+    aliceCookie = await signIn('alice@example.com');
+    bobCookie = await signIn('bob@example.com');
+    carolCookie = await signIn('carol@example.com');
   });
 
   afterAll(async () => {
@@ -52,7 +52,7 @@ describe('teams', () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().name).toBe('Design system');
-    expect(response.json().members.map((member: { email: string }) => member.email)).toEqual(['carol@ajaia.dev']);
+    expect(response.json().members.map((member: { email: string }) => member.email)).toEqual(['carol@example.com']);
     teamId = response.json().id;
   });
 
@@ -63,29 +63,29 @@ describe('teams', () => {
   });
 
   it('lets a member add a colleague by email', async () => {
-    const response = await request(carolCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'BOB@ajaia.dev' });
+    const response = await request(carolCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'BOB@example.com' });
 
     expect(response.statusCode).toBe(200);
     expect(response.json().members.map((member: { email: string }) => member.email)).toEqual([
-      'bob@ajaia.dev',
-      'carol@ajaia.dev',
+      'bob@example.com',
+      'carol@example.com',
     ]);
   });
 
   it('returns 400 when adding someone who is already a member', async () => {
-    const response = await request(bobCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'carol@ajaia.dev' });
+    const response = await request(bobCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'carol@example.com' });
 
     expect(response.statusCode).toBe(400);
   });
 
   it('returns 404 when adding an unknown email', async () => {
-    const response = await request(carolCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'nobody@ajaia.dev' });
+    const response = await request(carolCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'nobody@example.com' });
 
     expect(response.statusCode).toBe(404);
   });
 
   it('returns 404 when a non-member tries to add people', async () => {
-    const response = await request(aliceCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'alice@ajaia.dev' });
+    const response = await request(aliceCookie, 'POST', `/api/teams/${teamId}/members`, { email: 'alice@example.com' });
 
     expect(response.statusCode).toBe(404);
   });

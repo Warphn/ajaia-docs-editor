@@ -32,7 +32,7 @@ All routes except login/logout/health require the session cookie.
 
 | Method | Path | Who | Description |
 |---|---|---|---|
-| POST | `/api/auth/login` | anyone | Email + password → sets `ajaia_session` httpOnly cookie |
+| POST | `/api/auth/login` | anyone | Email + password → sets `dofa_session` httpOnly cookie |
 | POST | `/api/auth/logout` | anyone | Clears the cookie |
 | GET | `/api/auth/me` | signed in | Current user |
 | GET | `/api/documents` | signed in | `{ owned, sharedWithMe }` |

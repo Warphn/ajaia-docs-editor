@@ -19,8 +19,8 @@ describe('sanitizeDocumentHtml', () => {
 
   it('drops javascript: links but keeps safe ones with protective rel attributes', () => {
     expect(sanitizeDocumentHtml('<a href="javascript:alert(1)">bad</a>')).toBe('<a rel="noopener noreferrer nofollow" target="_blank">bad</a>');
-    expect(sanitizeDocumentHtml('<a href="https://ajaia.dev">ok</a>')).toBe(
-      '<a href="https://ajaia.dev" rel="noopener noreferrer nofollow" target="_blank">ok</a>',
+    expect(sanitizeDocumentHtml('<a href="https://example.com">ok</a>')).toBe(
+      '<a href="https://example.com" rel="noopener noreferrer nofollow" target="_blank">ok</a>',
     );
   });
 

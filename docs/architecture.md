@@ -2,13 +2,13 @@
 
 ## Product slice
 
-**Ajaia Docs is a lightweight document editor for product and engineering teams.** The brief asks for a Google Docs–inspired tool that helps internal teams move faster; tech teams were chosen as the target because their daily deliverables (feature specs, RFCs, status updates, postmortems) are document-shaped and repetitive.
+**Dofa is a lightweight document editor for product and engineering teams.** It targets tech teams because their daily deliverables (feature specs, RFCs, status updates, postmortems) are document-shaped and repetitive.
 
 Priorities, in order:
 
 1. **A complete, reliable core loop:** sign in → create/import → write with formatting → autosave → share → recipient opens it. Every step works end to end, persists, and handles errors explicitly.
 2. **Access logic that is correct by construction:** one access rule, enforced on the server, tested through HTTP and SQL.
-3. **A deployed build reviewers can use in minutes:** one URL, seeded accounts, no setup.
+3. **A deployed build anyone can try in minutes:** one URL, seeded accounts, no setup.
 4. **Tech-team differentiators**, only on top of a working deployed core: document templates for recurring deliverables, then Mermaid diagrams, the canvas, and team workspaces (one person, several projects).
 
 Deliberately not built (see [decisions](./decisions.md) and the README for the full list): real-time co-editing, comments, version history, sign-up.
@@ -25,7 +25,7 @@ flowchart LR
     Static["Static SPA hosting<br/>(index.html fallback)"]
     Swagger["Swagger UI<br/>/api/docs"]
   end
-  DB[("Postgres<br/>Render free tier")]
+  DB[("Postgres<br/>Neon free plan")]
 
   SPA -- "fetch /api (httpOnly session cookie)" --> Fastify
   SPA -. "GET /, /documents/*" .-> Static
@@ -61,5 +61,5 @@ Details: [backend](./backend.md) · [frontend](./frontend.md) · [database](./da
 ## Known limitations
 
 - **Last-writer protection, not merging.** Two editors typing at the same time do not see each other's changes live; the second save gets a 409 and must reload. Real-time merging (Yjs/CRDT + WebSockets) is the main "next step".
-- **Render free tier sleeps** after ~15 minutes idle; the first request can take ~50 s. The UI shows a retry message if the server does not answer.
+- **Render free tier sleeps** after ~15 minutes idle; the first request can take about a minute. Neon also suspends an idle database and resumes it on the next query. The UI shows a retry message if the server does not answer.
 - Imported `.docx` files lose images and table layout (text is kept).

@@ -1,7 +1,7 @@
 import { GripVertical, Undo2 } from 'lucide-react';
 
 /** Custom drag type: the editor only accepts drops carrying it as "insert the canvas selection here". */
-export const DRAWING_DRAG_TYPE = 'application/x-ajaia-drawing';
+export const DRAWING_DRAG_TYPE = 'application/x-dofa-drawing';
 
 interface IncludeDrawingChipProps {
   /** Whether the selected drawing is already in the document (the chip then removes it). */

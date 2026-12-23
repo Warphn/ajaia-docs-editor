@@ -32,9 +32,9 @@ describe('document canvas', () => {
 
   beforeAll(async () => {
     context = await createTestApp();
-    cookies.alice = await signIn('alice@ajaia.dev');
-    cookies.bob = await signIn('bob@ajaia.dev');
-    cookies.carol = await signIn('carol@ajaia.dev');
+    cookies.alice = await signIn('alice@example.com');
+    cookies.bob = await signIn('bob@example.com');
+    cookies.carol = await signIn('carol@example.com');
 
     const created = await context.app.inject({
       method: 'POST',
@@ -47,7 +47,7 @@ describe('document canvas', () => {
       method: 'POST',
       url: `/api/documents/${documentId}/shares`,
       headers: { cookie: cookies.alice },
-      payload: { email: 'bob@ajaia.dev', role: 'viewer' },
+      payload: { email: 'bob@example.com', role: 'viewer' },
     });
   });
 

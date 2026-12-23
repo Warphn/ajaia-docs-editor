@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fastifyPlugin from 'fastify-plugin';
 import { unauthorized } from './errors.js';
 
-export const SESSION_COOKIE_NAME = 'ajaia_session';
+export const SESSION_COOKIE_NAME = 'dofa_session';
 export const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
 
 /** OpenAPI security requirement for routes that need a signed-in user. */

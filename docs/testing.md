@@ -22,6 +22,8 @@ Test where the risk is: access control, data integrity and the save loop. UI ren
 | Integration | [`templates.test.ts`](../apps/api/test/templates.test.ts) | Listing, creating from a template (title + content), explicit title wins, unknown template → 400 |
 | Integration | [`canvas.test.ts`](../apps/api/test/canvas.test.ts) | Canvas load/save, viewer read-only (403), no access (404), invalid scene (400), size limit (413), canvas never included in the document payload |
 | Integration | [`teams.test.ts`](../apps/api/test/teams.test.ts) | Seeded demo teams, create (name trimmed, empty → 400), add member by email (duplicate → 400, unknown email → 404, non-member → 404), create a document in a team (non-member → 404), members list and edit team documents without a share, non-members get 404 |
+| Unit | [`demo-content.test.ts`](../apps/api/src/db/demo-content.test.ts) | Seeded documents survive the sanitizer unchanged; the seeded sketch is a valid canvas scene |
+| Integration | [`seed.test.ts`](../apps/api/test/seed.test.ts) | Running the seed twice creates nothing new; Alice gets a document with a drawing and one she can only read |
 | Integration | [`health.test.ts`](../apps/api/test/health.test.ts) | App boots, OpenAPI document is served |
 | Unit (web) | [`canvas-helpers.test.ts`](../apps/web/src/canvas/canvas-helpers.test.ts) | Page placement/drag math matches Excalidraw's, reset centering, selection export includes bound text and groups, drawing id shared by a selection, restoring dragged elements, save fingerprint ignores non-persistent changes |
 | Unit (web) | [`library-storage.test.ts`](../apps/web/src/canvas/library-storage.test.ts) | Shape library round-trips through browser storage; empty, corrupted or unavailable storage loads as an empty library; a failed save throws so Excalidraw can report it |
@@ -39,11 +41,11 @@ Integration tests use Fastify's `inject` (no open ports) on the real app built b
 The production driver (postgres-js) differs from PGlite, so the same integration suite can target a server:
 
 ```bash
-docker run -d --rm --name ajaia-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ajaia -p 55432:5432 postgres:17-alpine
-TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/ajaia npm test -w apps/api -- --no-file-parallelism
+docker run -d --rm --name dofa-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=dofa -p 55432:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/dofa npm test -w apps/api -- --no-file-parallelism
 ```
 
-All suites pass on Postgres 17 as well.
+[CI](../.github/workflows/ci.yml) runs this on every push to `main` and every pull request, next to type checks, all tests and the build.
 
 ## Manual verification
 

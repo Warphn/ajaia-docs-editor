@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react';
 export type Theme = 'light' | 'dark';
 
 /** Also read by the inline script in index.html, which applies the theme before the first paint. */
-export const THEME_STORAGE_KEY = 'ajaia-theme';
-const THEME_CHANGE_EVENT = 'ajaia-theme-change';
+export const THEME_STORAGE_KEY = 'dofa-theme';
+const THEME_CHANGE_EVENT = 'dofa-theme-change';
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
 /** The theme the user picked, or null when they never chose one (then the system setting applies). */

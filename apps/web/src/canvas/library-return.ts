@@ -8,6 +8,6 @@
  */
 export function nameWindowForLibraryReturns(currentWindow: Pick<Window, 'name'> = window) {
   if (!currentWindow.name) {
-    currentWindow.name = `ajaia-docs-${crypto.randomUUID()}`;
+    currentWindow.name = `dofa-${crypto.randomUUID()}`;
   }
 }

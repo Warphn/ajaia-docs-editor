@@ -34,7 +34,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
         summary: 'Sign in with email and password',
         description: `Sets the \`${SESSION_COOKIE_NAME}\` httpOnly session cookie used by every other endpoint.`,
         body: z.object({
-          email: z.email().describe('Account email, e.g. alice@ajaia.dev'),
+          email: z.email().describe('Account email, e.g. alice@example.com'),
           password: z.string().min(1).describe('Account password (demo accounts use "demo1234")'),
         }),
         response: { 200: userResponseSchema, 400: errorResponseSchema, 401: errorResponseSchema },

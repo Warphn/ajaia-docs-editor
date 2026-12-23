@@ -6,7 +6,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Decision:** Position the product for product/engineering teams. Build the full core (editing, import, sharing, persistence, deploy) before any differentiator. Differentiators: document templates, then Mermaid diagrams.
 - **Alternatives:** Generic editor; or lead with differentiators.
 - **Tradeoff:** Fewer "wow" features early; a narrower audience.
-- **Reason:** The brief values a coherent slice and warns against sacrificing core for stretch work. A specific audience makes feature choices easy to justify (templates for specs/RFCs/postmortems; diagrams-as-code that engineers already use).
+- **Reason:** A complete core is worth more than several half-finished extras. A specific audience makes feature choices easy to justify (templates for specs/RFCs/postmortems; diagrams-as-code that engineers already use).
 
 ### 2. TypeScript end to end, npm workspaces monorepo, single deployable
 - **Alternatives:** Next.js full stack; separate frontend and backend deployments.
@@ -15,13 +15,13 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 
 ### 3. Fastify + Zod type provider
 - **Alternatives:** Express + hand-written OpenAPI; NestJS.
-- **Tradeoff:** Less familiar to some reviewers than Express.
+- **Tradeoff:** Less widely known than Express.
 - **Reason:** One Zod schema per route gives request validation, TypeScript types and the OpenAPI document, so Swagger cannot drift from behavior. NestJS is heavier than this scope needs.
 
 ### 4. Postgres everywhere: managed Postgres in production, embedded PGlite locally and in tests
 - **Alternatives:** SQLite (simple, but file storage is wiped on Render's free tier); Postgres in Docker for local development; mocked repositories in tests.
 - **Tradeoff:** Two drivers (postgres-js and PGlite) behind one Drizzle interface.
-- **Reason:** Reviewers run the project with zero setup; tests exercise real SQL (constraints, cascades, `ON CONFLICT`) instead of mocks; production gets a durable managed database at no cost. Driver parity is checked by running the integration suite against Postgres 17 too ([testing](./testing.md#against-a-real-postgres)).
+- **Reason:** Anyone can run the project with zero setup; tests exercise real SQL (constraints, cascades, `ON CONFLICT`) instead of mocks; production gets a durable managed database at no cost. Driver parity is checked by running the integration suite against Postgres 17 too ([testing](./testing.md#against-a-real-postgres)).
 
 ### 5. Store content as sanitized HTML
 - **Alternatives:** TipTap/ProseMirror JSON; Markdown.
@@ -30,8 +30,8 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 
 ### 6. Seeded accounts + real login; no sign-up
 - **Alternatives:** A "switch user" dropdown with no auth; full sign-up and password reset.
-- **Tradeoff:** Reviewers can only use three accounts.
-- **Reason:** A real session (bcrypt + JWT in an httpOnly cookie) makes the access rules meaningful and testable. The login page offers one-click sign-in per demo user, so it costs reviewers nothing. Sign-up adds flows (validation, email uniqueness UX, reset) that don't demonstrate anything new.
+- **Tradeoff:** Visitors can only use three accounts.
+- **Reason:** A real session (bcrypt + JWT in an httpOnly cookie) makes the access rules meaningful and testable. The login page offers one-click sign-in per demo user, so it costs visitors nothing. Sign-up adds flows (validation, email uniqueness UX, reset) that don't demonstrate anything new.
 
 ### 7. Sharing by email with viewer/editor roles; 404 for no access
 - **Alternatives:** Single "has access" flag; share links; 403 for unauthorized reads.
@@ -41,7 +41,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 ### 8. Autosave with optimistic concurrency; no real-time collaboration
 - **Alternatives:** Manual save button; last-write-wins; Yjs/CRDT with WebSockets.
 - **Tradeoff:** Simultaneous editors don't merge; the second one is asked to reload.
-- **Reason:** Real-time co-editing is a project of its own (CRDT, presence, a WebSocket server, persistence of updates) and would put the core at risk within 4–6 hours. A `version` column plus `UPDATE … WHERE version = ?` makes silent overwrites impossible, which is what really matters for data safety.
+- **Reason:** Real-time co-editing is a project of its own (CRDT, presence, a WebSocket server, persistence of updates) and would have put the core at risk in the one-day first version. A `version` column plus `UPDATE … WHERE version = ?` makes silent overwrites impossible, which is what really matters for data safety.
 
 ### 9. File upload = import as a new document (.txt, .md, .docx, ≤ 5 MB)
 - **Alternatives:** Attachments stored per document; import into an existing draft.
@@ -49,9 +49,10 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Reason:** Teams already have drafts in Word/Markdown; turning them into editable, shareable documents is the most useful product behavior, and it reuses the same content pipeline (convert → sanitize → store). Attachments would need object storage, which free hosting lacks.
 
 ### 10. Render free web service + Render free Postgres, both in one blueprint
+- **Status:** the database half was replaced by [decision 22](#22-neon-for-the-production-database).
 - **Alternatives:** Vercel (serverless functions + separate DB); Fly.io/Railway (no longer free); Neon as an external database (first choice in the plan, but its sign-up now routes through a Vercel integration, which adds another account and manual wiring).
 - **Tradeoff:** Cold start of ~50 s after idling; the free database expires 30 days after creation.
-- **Reason:** Zero cost, one account, and one click: `render.yaml` creates the database and the service and wires `DATABASE_URL` itself, so the deploy is fully reproducible from the repo. 30 days covers the review window, and the app accepts any Postgres through `DATABASE_URL` if it needs to outlive it.
+- **Reason:** Zero cost, one account, and one click: `render.yaml` creates the database and the service and wires `DATABASE_URL` itself, so the deploy is fully reproducible from the repo. 30 days covered the first version, and the app accepts any Postgres through `DATABASE_URL`.
 
 ### 11. Small UI choices
 - Native `<dialog>` for modals: focus trapping and Esc come from the browser, no library needed.
@@ -119,3 +120,10 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 ### 21. Accepted dependency advisories
 `npm audit` reports moderate advisories in `drizzle-kit`'s bundled esbuild (dev server issue). `drizzle-kit` is a dev-only CLI for generating migrations; it is not part of the running app. Accepted.
 Excalidraw 0.18.1 pins older versions of `mermaid`/`langium`/`lodash-es` (used only by its optional "Mermaid to Excalidraw" dialog) and `nanoid`. They run in the browser on the user's own input, and the only offered fix is downgrading Excalidraw. Accepted until an upstream release; non-breaking fixes were applied with `npm audit fix`.
+
+### 22. Neon for the production database
+- **Context:** the live demo stopped responding once the project became a long-lived portfolio piece. The likely cause is decision 10: Render's free Postgres expires after 30 days.
+- **Decision:** keep the app on Render and move only the database to Neon's free plan, which has no expiry date. `DATABASE_URL` is set in the Render dashboard and never committed.
+- **Alternatives:** a paid Render database (a monthly cost for a demo); moving the API to Neon Functions as well (split deployment, cross-origin login, a newer product); Supabase.
+- **Tradeoffs:** a second account and one manual step on deploy. Neon suspends an idle database, so the first query after a pause is slower.
+- **Details:** the driver closes unused connections after 60 seconds, before Neon suspends the database and drops them. The connection is direct rather than pooled, because there is one instance with at most five connections.

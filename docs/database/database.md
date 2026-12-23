@@ -10,7 +10,7 @@ PostgreSQL, accessed through [Drizzle ORM](https://orm.drizzle.team). Schema sou
 
 | Environment | Engine | Why |
 |---|---|---|
-| Production | Render Postgres (free tier), wired to `DATABASE_URL` by the blueprint | Managed, created with the app in one step, no cost for reviewers |
+| Production | Neon Postgres (free plan), set through `DATABASE_URL` | Managed, no cost and no expiry date ([decision 22](../decisions.md#22-neon-for-the-production-database)) |
 | Local development | [PGlite](https://pglite.dev) (Postgres compiled to WASM, in-process), stored in `apps/api/.data/pglite` | `npm install && npm run dev` works with no Docker or database setup |
 | Automated tests | PGlite in memory (fresh DB per suite), or a real server via `TEST_DATABASE_URL` | Tests run real SQL with constraints and cascades, not mocks |
 
@@ -82,4 +82,4 @@ Effective access = `owner` if `documents.owner_id = user`, else `editor` if the 
 ## Migrations and seed
 
 - Migrations are generated from the schema: `npm run db:generate -w apps/api` → `apps/api/drizzle/`. They are applied automatically on startup.
-- The seed ([`seed.ts`](../../apps/api/src/db/seed.ts)) is idempotent: it creates the three demo users if missing, plus a welcome document owned by Alice and shared with Bob. Demo teams (**Mobile app**: Alice + Bob, **Platform**: Alice + Carol, one document each) are created when no team exists, so they also appear on an existing database. Disable with `SEED_DEMO_DATA=false`.
+- The seed ([`seed.ts`](../../apps/api/src/db/seed.ts)) is idempotent: it creates the three demo users if missing, plus a welcome document with a canvas sketch (owned by Alice, Bob can edit) and an RFC (owned by Bob, Alice can view). Their content is in [`demo-content.ts`](../../apps/api/src/db/demo-content.ts). Demo teams (**Mobile app**: Alice + Bob, **Platform**: Alice + Carol, one document each) are created when no team exists, so they also appear on an existing database. Disable with `SEED_DEMO_DATA=false`.

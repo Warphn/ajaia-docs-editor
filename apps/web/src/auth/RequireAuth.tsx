@@ -13,7 +13,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (currentUser.isError) {
     return (
       <FullPageMessage
-        title="Can't reach Ajaia Docs"
+        title="Can't reach Dofa"
         description="The server did not respond. If the app was idle it may be waking up, so try again in a few seconds."
         action={{ label: 'Try again', onClick: () => void currentUser.refetch() }}
       />

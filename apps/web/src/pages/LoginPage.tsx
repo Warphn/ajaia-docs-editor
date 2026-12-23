@@ -8,9 +8,9 @@ import { Wordmark } from '../components/Wordmark';
 const DEMO_PASSWORD = 'demo1234';
 
 const DEMO_ACCOUNTS = [
-  { name: 'Alice Martins', email: 'alice@ajaia.dev', hint: 'Owns the welcome document' },
-  { name: 'Bob Chen', email: 'bob@ajaia.dev', hint: 'Can edit the document Alice shared' },
-  { name: 'Carol Silva', email: 'carol@ajaia.dev', hint: 'Starts with no documents' },
+  { name: 'Alice Martins', email: 'alice@example.com', hint: 'Owns the welcome document' },
+  { name: 'Bob Chen', email: 'bob@example.com', hint: 'Can edit the document Alice shared, wrote an RFC' },
+  { name: 'Carol Silva', email: 'carol@example.com', hint: 'Only has team documents: share something with Carol' },
 ];
 
 export function LoginPage() {
@@ -43,7 +43,7 @@ export function LoginPage() {
 
         <section className="rounded-lg border border-line bg-sheet p-6 shadow-[0_1px_2px_rgba(27,34,48,0.06)] sm:p-8">
           <h1 className="text-xl font-semibold">Sign in</h1>
-          <p className="mt-1 text-sm text-ink-muted">Specs, RFCs and status updates, written together.</p>
+          <p className="mt-1 text-sm text-ink-muted">Docs, done faster. Specs, RFCs and updates, written together.</p>
 
           <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
             <label className="block">
