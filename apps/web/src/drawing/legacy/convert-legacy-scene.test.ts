@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import convertedScene from '../../../../../fixtures/converted-legacy-scene.json';
-import type { DrawingElement, LineElement, PencilElement, ShapeElement, TextElement } from '../model/types';
+import type { DrawingElement, ImageElement, LineElement, PencilElement, ShapeElement, TextElement } from '../model/types';
 import { convertLegacyScene, type LegacyCanvasScene } from './convert-legacy-scene';
 import everyLegacyType from './fixtures/every-legacy-type.json';
 import welcomeScene from './fixtures/welcome-scene.json';
@@ -66,6 +66,25 @@ describe('convertLegacyScene', () => {
       legacy('rectangle'),
     );
     expect(elements.map(({ id }) => id)).toEqual(['ellipse', 'arrow', 'rectangle']);
+  });
+
+  describe('see-through elements', () => {
+    const covered = legacy('text', { text: 'Read me', x: 50, y: 40, width: 40, height: 20 });
+    const panel = legacy('diamond', { x: -500, y: -500, width: 2000, height: 2000, backgroundColor: '#a5d8ff' });
+    const order = (...elements: LegacyElement[]) => convert(...elements).map(({ id }) => id);
+
+    it.each([
+      ['a translucent shape', legacy('rectangle', { backgroundColor: '#ffec99', opacity: 30 })],
+      ['a shape with a translucent color', legacy('rectangle', { backgroundColor: '#ffec9980' })],
+      ['a hatched shape', legacy('rectangle', { backgroundColor: '#ffec99', fillStyle: 'hachure' })],
+      ['a highlighter stroke', legacy('freedraw', { id: 'rectangle', points: [[0, 0], [90, 30]], opacity: 40 })],
+    ])('puts %s behind what it used to show through, but above the panel around it', (_description, highlight) => {
+      expect(order(panel, covered, highlight)).toEqual(['diamond', 'rectangle', 'text']);
+    });
+
+    it('leaves a solid shape on top', () => {
+      expect(order(covered, legacy('rectangle', { backgroundColor: '#ffec99' }))).toEqual(['text', 'rectangle']);
+    });
   });
 
   it.each([
@@ -243,11 +262,30 @@ describe('convertLegacyScene', () => {
 
   describe('images', () => {
     const image = legacy('image', { fileId: 'file' });
+    const wrappedPicture = (fields: LegacyElement) => {
+      const files = { file: { dataURL: 'data:image/png;base64,AAAA' } };
+      const [picture] = convertLegacyScene(scene([{ ...image, ...fields }], files)).elements;
+      const { source } = picture as ImageElement;
+      expect(source).toMatch(/^data:image\/svg\+xml,/);
+      return decodeURIComponent(source.slice(source.indexOf(',') + 1));
+    };
     const imageFrom = (dataURL: unknown) => convertLegacyScene(scene([image], { file: { dataURL } })).elements[0]!;
 
-    it.each(['png', 'jpeg', 'gif', 'webp', 'svg+xml'])('embeds a %s picture', (format) => {
+    it.each(['avif', 'bmp', 'x-icon', 'jfif', 'png', 'jpeg', 'gif', 'webp', 'svg+xml'])('embeds a %s picture', (format) => {
       const dataUrl = `data:image/${format};base64,AAAA`;
       expect(imageFrom(dataUrl)).toMatchObject({ type: 'image', source: dataUrl });
+    });
+
+    it('keeps only the visible part of a cropped picture', () => {
+      const crop = { x: 250, y: 0, width: 250, height: 500, naturalWidth: 1000, naturalHeight: 500 };
+      const markup = wrappedPicture({ crop });
+      expect(markup).toContain('viewBox="0 0 250 500"');
+      expect(markup).toContain('<image x="-250" y="0" width="1000" height="500"');
+      expect(markup).toContain('data:image/png;base64,AAAA');
+    });
+
+    it('keeps a flipped picture flipped', () => {
+      expect(wrappedPicture({ scale: [-1, 1] })).toContain('transform="translate(100 0) scale(-1 1)"');
     });
 
     it.each(['data:text/html,<script>', 'https://example.com/a.png', 'data:image/tiff;base64,AAAA', undefined])(

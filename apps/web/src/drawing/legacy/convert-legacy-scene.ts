@@ -6,7 +6,7 @@
 import { canHoldArrows } from '../model/arrow-binding';
 import { boundsFromPoints } from '../model/geometry';
 import { DEFAULT_LABEL_FONT_SIZE } from '../model/create-element';
-import { DEFAULT_FONT_SIZE, measureTextBlock } from '../model/text-layout';
+import { DEFAULT_FONT_SIZE, MAX_TEXT_LENGTH, measureTextBlock } from '../model/text-layout';
 import { clampFontSize, growToFitLabel, withAbsolutePoints } from '../model/transform';
 import {
   isShape,
@@ -20,6 +20,8 @@ import {
   type TextElement,
 } from '../model/types';
 import { toFillColor, toStrokeColor } from './legacy-colors';
+import { applyCropAndFlip } from './legacy-image';
+import { placeSeeThroughElements } from './legacy-see-through';
 import { readBounds, readVertices, rotateVertices, toCoordinate, toDegrees, toSize } from './legacy-geometry';
 import { clamp, isRecord, readList, readNumber, readString, type LegacyRecord } from './legacy-values';
 
@@ -32,7 +34,6 @@ export interface LegacyCanvasScene {
 /** Limits of the API schema (drawing.schemas.ts). */
 const MAX_ELEMENTS = 5_000;
 const MAX_ID_LENGTH = 100;
-const MAX_TEXT_LENGTH = 10_000;
 const MIN_STROKE_WIDTH = 0.5;
 const MAX_STROKE_WIDTH = 50;
 const MAX_SEED = 2 ** 31 - 1;
@@ -40,7 +41,7 @@ const MAX_SEED = 2 ** 31 - 1;
 const DEFAULT_STROKE_WIDTH = 2;
 const NEUTRAL_PRESSURE = 0.5;
 const MISSING_IMAGE_LABEL = 'Missing image';
-const EMBEDDED_IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i;
+const EMBEDDED_IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml|avif|bmp|x-icon|jfif)[;,]/i;
 
 const LINEAR_TYPES = new Set(['arrow', 'line']);
 const CONVERTIBLE_TYPES = new Set([
@@ -174,7 +175,7 @@ function convertImage(source: Source, files: unknown): ImageElement | ShapeEleme
     const placeholder = convertShape(source, 'rectangle', MISSING_IMAGE_LABEL);
     return { ...placeholder, stroke: 'ink', fill: 'none', dashed: true };
   }
-  return { ...convertBase(source), type: 'image', fill: 'none', dashed: false, source: dataUrl };
+  return { ...convertBase(source), type: 'image', fill: 'none', dashed: false, source: applyCropAndFlip(source.record, dataUrl) };
 }
 
 function convertPencil(source: Source): PencilElement {
@@ -295,7 +296,7 @@ function convertElements(sources: readonly Source[], files: unknown): DrawingEle
     }
   }
 
-  return sources.flatMap((source) => {
+  const convertedElements = sources.flatMap((source) => {
     if (LINEAR_TYPES.has(source.type)) {
       return [convertLine(source, elementsByLegacyId)];
     }
@@ -307,6 +308,7 @@ function convertElements(sources: readonly Source[], files: unknown): DrawingEle
     const element = elementsByLegacyId.get(legacyIdOf(source));
     return [element?.id === source.id ? element : convertSolidElement(source, files)];
   });
+  return placeSeeThroughElements(convertedElements, new Map(sources.map(({ id, record }) => [id, record])));
 }
 
 export function convertLegacyScene(scene: LegacyCanvasScene): DrawingScene {

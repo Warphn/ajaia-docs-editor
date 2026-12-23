@@ -89,3 +89,8 @@ export function toFillColor(value: unknown): PaintColor {
   const { name, isWhite } = nameColor(color);
   return isWhite ? 'none' : name;
 }
+
+/** 0 for no color, 1 for a solid one. */
+export function alphaOf(value: unknown): number {
+  return parseColor(readString(value))?.alpha ?? 1;
+}

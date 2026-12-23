@@ -5,6 +5,8 @@ export const DRAWING_FONT_FAMILY = 'Excalifont, "Comic Sans MS", cursive';
 export const LINE_HEIGHT_RATIO = 1.25;
 /** Distance from the top of a line to its baseline: the font's ascent centered in the line height. */
 export const BASELINE_RATIO = 0.88;
+/** Limit of the API schema (drawing.schemas.ts): a longer text would make every save fail. */
+export const MAX_TEXT_LENGTH = 10_000;
 export const DEFAULT_FONT_SIZE = 20;
 const LABEL_PADDING = 10;
 /** Average glyph width, used where there is no canvas to measure with (tests). */
