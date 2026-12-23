@@ -1,32 +1,22 @@
-import { AlertTriangle, Check, Loader2 } from 'lucide-react';
-import type { SaveStatus } from '../hooks/use-document-autosave';
+import { Check, CloudOff, Loader2 } from 'lucide-react';
 
-export function SaveStatusIndicator({ status }: { status: SaveStatus }) {
+export function SaveStatusIndicator({ isOffline, isSaving }: { isOffline: boolean; isSaving: boolean }) {
   return (
     <span role="status" aria-live="polite" className="flex shrink-0 items-center gap-1.5 text-xs text-ink-muted">
-      {status === 'saved' && (
+      {isOffline ? (
         <>
-          <Check size={14} className="text-success" aria-hidden="true" />
-          Saved
+          <CloudOff size={14} className="text-warning" aria-hidden="true" />
+          <span className="text-warning">Offline</span>
         </>
-      )}
-      {status === 'unsaved' && 'Unsaved changes'}
-      {status === 'saving' && (
+      ) : isSaving ? (
         <>
           <Loader2 size={14} className="animate-spin" aria-hidden="true" />
           Saving…
         </>
-      )}
-      {status === 'error' && (
+      ) : (
         <>
-          <AlertTriangle size={14} className="text-danger" aria-hidden="true" />
-          <span className="text-danger">Not saved</span>
-        </>
-      )}
-      {status === 'conflict' && (
-        <>
-          <AlertTriangle size={14} className="text-warning" aria-hidden="true" />
-          <span className="text-warning">Out of date</span>
+          <Check size={14} className="text-success" aria-hidden="true" />
+          Saved
         </>
       )}
     </span>

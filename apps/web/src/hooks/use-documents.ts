@@ -1,13 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { ShareRole } from '../api/types';
-import { whenDrawingFontIsReady } from '../drawing/drawing-font';
 
 export const documentKeys = {
   list: ['documents'] as const,
   detail: (documentId: string) => ['documents', documentId] as const,
   shares: (documentId: string) => ['documents', documentId, 'shares'] as const,
-  canvas: (documentId: string) => ['documents', documentId, 'canvas'] as const,
 };
 
 export function useDocumentList() {
@@ -24,29 +22,11 @@ export function useTemplates({ enabled }: { enabled: boolean }) {
   });
 }
 
-export function useCanvas(documentId: string, { enabled }: { enabled: boolean }) {
-  return useQuery({
-    queryKey: documentKeys.canvas(documentId),
-    queryFn: async () => {
-      const snapshot = await api.getCanvas(documentId);
-      // Converting an old scene measures its texts, which needs the font they will be drawn in.
-      if (snapshot.scene && !('version' in snapshot.scene)) {
-        await whenDrawingFontIsReady();
-      }
-      return snapshot;
-    },
-    enabled,
-    // Loaded once as the initial drawings; afterwards the canvas component owns the live scene.
-    staleTime: Infinity,
-    gcTime: 0,
-  });
-}
-
 export function useDocument(documentId: string) {
   return useQuery({
     queryKey: documentKeys.detail(documentId),
     queryFn: () => api.getDocument(documentId),
-    // The editor owns the live copy once loaded; refetching would reset the cursor.
+    // Only owner and access are used: title and content come from the live document.
     staleTime: Infinity,
     retry: false,
   });

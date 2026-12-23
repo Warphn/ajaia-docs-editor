@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/react';
-import type { DocumentPlace } from '../../drawing/model/drawing-store';
+import type { DocumentPlace } from './document-drawings';
 import { DRAWING_BLOCK } from './drawing-block-extension';
 import { drawingFrameIn, type DrawingFrame } from './drawing-frame';
 

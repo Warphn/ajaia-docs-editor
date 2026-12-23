@@ -1,12 +1,13 @@
 import { Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import type { UndoHistory } from '../live/use-undo-history';
 
 const ZOOM_STEP = 1.2;
 
 interface CanvasZoomControlsProps {
   zoom: number;
   onZoom: (zoom: number) => void;
-  /** Undo and redo of the drawings around the page; null for viewers. */
-  history: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void } | null;
+  /** Null for viewers. */
+  history: UndoHistory | null;
 }
 
 /** Floating canvas controls, bottom-left. */
@@ -27,10 +28,10 @@ export function CanvasZoomControls({ zoom, onZoom, history }: CanvasZoomControls
       {history && (
         <>
           <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-line" />
-          <button type="button" aria-label="Undo on canvas" title="Undo on canvas" onClick={history.onUndo} disabled={!history.canUndo} className={buttonClasses}>
+          <button type="button" aria-label="Undo" title="Undo" onClick={history.undo} disabled={!history.canUndo} className={buttonClasses}>
             <Undo2 size={15} aria-hidden="true" />
           </button>
-          <button type="button" aria-label="Redo on canvas" title="Redo on canvas" onClick={history.onRedo} disabled={!history.canRedo} className={buttonClasses}>
+          <button type="button" aria-label="Redo" title="Redo" onClick={history.redo} disabled={!history.canRedo} className={buttonClasses}>
             <Redo2 size={15} aria-hidden="true" />
           </button>
         </>

@@ -1,13 +1,22 @@
 import type { Editor } from '@tiptap/react';
-import { closeHistory } from '@tiptap/pm/history';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
+import { yUndoPluginKey } from '@tiptap/y-tiptap';
+import type { UndoManager } from 'yjs';
 import { updateAttachedLines } from '../../drawing/model/arrow-binding';
-import type { DocumentPlace } from '../../drawing/model/drawing-store';
-import { parseDrawingElements } from '../../drawing/model/parse-elements';
 import { normalizeOrigin } from '../../drawing/model/transform';
 import type { DrawingElement } from '../../drawing/model/types';
+import { asOneUndoStep } from '../../live/live-document';
 import { DRAWING_BLOCK } from './drawing-block-extension';
+
+/** Where elements dropped on the page go. */
+export interface DocumentPlace {
+  drawingId: string;
+  /** Index among the document's top-level blocks. */
+  blockIndex: number;
+  /** Shapes added to a drawing that was already in the document, instead of creating a block. */
+  isExistingDrawing: boolean;
+}
 
 export interface DocumentDrawing {
   drawingId: string;
@@ -41,13 +50,6 @@ export function documentElementIds(doc: ProseMirrorNode): Set<string> {
   return new Set(documentDrawings(doc).flatMap(({ elements }) => elements.map(({ id }) => id)));
 }
 
-/** The same ids read from saved HTML, where there is no editor document to look at. */
-export function elementIdsInHtml(html: string): Set<string> {
-  const parsedDocument = new DOMParser().parseFromString(html, 'text/html');
-  const blocks = [...parsedDocument.querySelectorAll('div[data-type="drawing"]')];
-  return new Set(blocks.flatMap((block) => parseDrawingElements(block.getAttribute('data-drawing')).map(({ id }) => id)));
-}
-
 /** Document position just before the top-level block with this index. */
 function positionOfBlock(doc: ProseMirrorNode, blockIndex: number): number {
   let position = 0;
@@ -57,6 +59,10 @@ function positionOfBlock(doc: ProseMirrorNode, blockIndex: number): number {
   return position;
 }
 
+export function removeDrawing(transaction: Transaction, { position, node }: DocumentDrawing): Transaction {
+  return transaction.delete(position, position + node.nodeSize);
+}
+
 /** Changes the elements of a drawing; one left without elements is removed from the document. */
 function replaceElements(
   transaction: Transaction,
@@ -64,7 +70,7 @@ function replaceElements(
   elements: readonly DrawingElement[],
 ): Transaction {
   if (elements.length === 0) {
-    return transaction.delete(drawing.position, drawing.position + drawing.node.nodeSize);
+    return removeDrawing(transaction, drawing);
   }
   return transaction.setNodeMarkup(drawing.position, undefined, {
     ...drawing.node.attrs,
@@ -75,8 +81,9 @@ function replaceElements(
 /** Stores the result of one gesture made inside a drawing, as an undo step of the document. */
 export function commitDrawing(editor: Editor, drawingId: string, elements: readonly DrawingElement[]) {
   const drawing = findDrawing(editor.state.doc, drawingId);
-  if (drawing) {
-    editor.view.dispatch(replaceElements(closeHistory(editor.state.tr), drawing, elements));
+  const history = yUndoPluginKey.getState(editor.state) as { undoManager: UndoManager } | undefined;
+  if (drawing && history) {
+    asOneUndoStep(history.undoManager, () => editor.view.dispatch(replaceElements(editor.state.tr, drawing, elements)));
   }
 }
 
@@ -96,18 +103,6 @@ export function insertDrawingElements(
   return transaction.insert(positionOfBlock(transaction.doc, place.blockIndex), block);
 }
 
-/** Removes elements from the document, along with the drawings left empty. */
-export function removeDrawingElements(transaction: Transaction, elementIds: ReadonlySet<string>): Transaction {
-  // From the end, so earlier positions stay valid.
-  for (const drawing of documentDrawings(transaction.doc).reverse()) {
-    const remaining = drawing.elements.filter(({ id }) => !elementIds.has(id));
-    if (remaining.length < drawing.elements.length) {
-      replaceElements(transaction, drawing, remaining);
-    }
-  }
-  return transaction;
-}
-
 /** Moves a whole drawing block between other blocks. Returns false when it is already there. */
 export function moveDrawingBlock(editor: Editor, drawingId: string, blockIndex: number): boolean {
   const { state, view } = editor;
@@ -116,7 +111,7 @@ export function moveDrawingBlock(editor: Editor, drawingId: string, blockIndex: 
     return false;
   }
   const target = positionOfBlock(state.doc, blockIndex);
-  const transaction = state.tr.delete(drawing.position, drawing.position + drawing.node.nodeSize);
+  const transaction = removeDrawing(state.tr, drawing);
   view.dispatch(transaction.insert(transaction.mapping.map(target), drawing.node));
   return true;
 }

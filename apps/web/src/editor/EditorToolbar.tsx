@@ -15,6 +15,7 @@ import {
 import { Divider, ToolbarButton } from '../components/ToolbarButton';
 import { DrawingStyleControls, DrawingToolButtons, useActiveDrawingStyle } from '../drawing/DrawingToolbar';
 import type { DrawingTools } from '../drawing/drawing-tools';
+import type { UndoHistory } from '../live/use-undo-history';
 import { findFontOption, FONT_OPTIONS } from './font-options';
 
 type BlockStyle = 'paragraph' | 'heading1' | 'heading2' | 'heading3';
@@ -28,30 +29,44 @@ const BLOCK_STYLE_LABELS: Record<BlockStyle, string> = {
 
 const TOOLBAR_CLASSES = 'flex min-h-11.5 flex-wrap items-center gap-0.5 border-b border-line bg-sheet px-2 py-1.5 sm:px-4';
 
+interface EditorToolbarProps {
+  editor: Editor;
+  history: UndoHistory;
+  drawingTools: DrawingTools | null;
+}
+
 /**
  * Text formatting and, where the canvas is available, the drawing tools. While drawing, the colors and
  * stroke take the place of the text formatting, so nothing ever floats over the page.
  */
-export function EditorToolbar({ editor, drawingTools }: { editor: Editor; drawingTools: DrawingTools | null }) {
+export function EditorToolbar({ editor, history, drawingTools }: EditorToolbarProps) {
   return (
     <div role="toolbar" aria-label="Formatting" className={TOOLBAR_CLASSES}>
-      {drawingTools ? <DrawingAwareControls editor={editor} tools={drawingTools} /> : <TextControls editor={editor} />}
+      {drawingTools ? (
+        <DrawingAwareControls editor={editor} history={history} tools={drawingTools} />
+      ) : (
+        <TextControls editor={editor} history={history} />
+      )}
     </div>
   );
 }
 
-function DrawingAwareControls({ editor, tools }: { editor: Editor; tools: DrawingTools }) {
+function DrawingAwareControls({ editor, history, tools }: { editor: Editor; history: UndoHistory; tools: DrawingTools }) {
   const activeStyle = useActiveDrawingStyle(tools);
   return (
     <>
       <DrawingToolButtons tools={tools} />
       <Divider />
-      {activeStyle ? <DrawingStyleControls tools={tools} style={activeStyle} /> : <TextControls editor={editor} />}
+      {activeStyle ? (
+        <DrawingStyleControls tools={tools} style={activeStyle} />
+      ) : (
+        <TextControls editor={editor} history={history} />
+      )}
     </>
   );
 }
 
-function TextControls({ editor }: { editor: Editor }) {
+function TextControls({ editor, history }: { editor: Editor; history: UndoHistory }) {
   // Subscribing through useEditorState re-renders the toolbar only when these values change.
   const state = useEditorState({
     editor,
@@ -66,8 +81,6 @@ function TextControls({ editor }: { editor: Editor }) {
       isOrderedList: currentEditor.isActive('orderedList'),
       isBlockquote: currentEditor.isActive('blockquote'),
       isCodeBlock: currentEditor.isActive('codeBlock'),
-      canUndo: currentEditor.can().undo(),
-      canRedo: currentEditor.can().redo(),
     }),
   });
 
@@ -91,8 +104,8 @@ function TextControls({ editor }: { editor: Editor }) {
 
   return (
     <>
-      <ToolbarButton icon={Undo2} label="Undo (Ctrl+Z)" onClick={() => editor.chain().focus().undo().run()} disabled={!state.canUndo} />
-      <ToolbarButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={() => editor.chain().focus().redo().run()} disabled={!state.canRedo} />
+      <ToolbarButton icon={Undo2} label="Undo (Ctrl+Z)" onClick={history.undo} disabled={!history.canUndo} />
+      <ToolbarButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={history.redo} disabled={!history.canRedo} />
       <Divider />
       <label className="sr-only" htmlFor="block-style">
         Text style

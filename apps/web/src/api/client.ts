@@ -1,7 +1,4 @@
-import type { DrawingScene } from '../drawing/model/types';
 import type {
-  CanvasSnapshot,
-  DocumentChanges,
   DocumentDetail,
   DocumentList,
   DocumentSummary,
@@ -24,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type HttpMethod = 'GET' | 'POST' | 'DELETE';
 
 async function request<ResponseBody>(method: HttpMethod, path: string, body?: unknown): Promise<ResponseBody> {
   const isFormData = body instanceof FormData;
@@ -67,8 +64,6 @@ export const api = {
   createDocument: (input: { title?: string; templateId?: string; teamId?: string } = {}) =>
     request<DocumentDetail>('POST', '/api/documents', input),
   getDocument: (documentId: string) => request<DocumentDetail>('GET', `/api/documents/${documentId}`),
-  updateDocument: (documentId: string, changes: DocumentChanges & { version: number }) =>
-    request<DocumentDetail>('PATCH', `/api/documents/${documentId}`, changes),
   deleteDocument: (documentId: string) => request<void>('DELETE', `/api/documents/${documentId}`),
   importDocument: ({ file, teamId }: { file: File; teamId?: string | undefined }) => {
     const formData = new FormData();
@@ -91,8 +86,4 @@ export const api = {
     request<void>('DELETE', `/api/documents/${documentId}/shares/${userId}`),
 
   listTemplates: () => request<{ templates: DocumentTemplate[] }>('GET', '/api/templates'),
-
-  getCanvas: (documentId: string) => request<CanvasSnapshot>('GET', `/api/documents/${documentId}/canvas`),
-  saveCanvas: (documentId: string, scene: DrawingScene, baseRevision: string | null) =>
-    request<CanvasSnapshot>('PUT', `/api/documents/${documentId}/canvas`, { ...scene, baseRevision }),
 };

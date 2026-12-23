@@ -1,6 +1,3 @@
-import type { LegacyCanvasScene } from '../drawing/legacy/convert-legacy-scene';
-import type { DrawingScene } from '../drawing/model/types';
-
 /** Mirrors the API response shapes documented in Swagger (/api/docs). */
 
 export interface User {
@@ -31,7 +28,6 @@ export interface Team {
 
 export interface DocumentDetail extends DocumentSummary {
   contentHtml: string;
-  version: number;
   createdAt: string;
 }
 
@@ -51,18 +47,4 @@ export interface DocumentTemplate {
   name: string;
   description: string;
   audience: string;
-}
-
-/** Canvas around the page. Scenes saved before the native canvas come in the old format. */
-export type StoredCanvasScene = DrawingScene | LegacyCanvasScene;
-
-export interface CanvasSnapshot {
-  scene: StoredCanvasScene | null;
-  /** Identifies the stored scene: saves based on another one are refused. */
-  revision: string | null;
-}
-
-export interface DocumentChanges {
-  title?: string;
-  contentHtml?: string;
 }

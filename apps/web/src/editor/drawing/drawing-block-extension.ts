@@ -1,4 +1,4 @@
-import { Extension, mergeAttributes, Node, ReactNodeViewRenderer } from '@tiptap/react';
+import { mergeAttributes, Node, ReactNodeViewRenderer } from '@tiptap/react';
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { duplicateElements } from '../../drawing/model/create-element';
@@ -91,17 +91,5 @@ export const DrawingBlock = Node.create({
         },
       }),
     ];
-  },
-});
-
-/**
- * Remembers in the document which transfer between canvas and document happened last. Being part of the
- * document, it travels with the editor's undo and redo, which is how the canvas learns that a transfer
- * was undone rather than its drawing deleted. Never written to the saved HTML.
- */
-export const TransferMarker = Extension.create({
-  name: 'transferMarker',
-  addGlobalAttributes() {
-    return [{ types: ['doc'], attributes: { transferId: { default: null, rendered: false } } }];
   },
 });

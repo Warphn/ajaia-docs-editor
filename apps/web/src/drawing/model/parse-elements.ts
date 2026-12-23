@@ -4,7 +4,7 @@ const ELEMENT_TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line
 const PAINT_COLORS = new Set<unknown>([...DRAWING_COLORS, 'none']);
 const NUMERIC_FIELDS = ['x', 'y', 'width', 'height', 'angle', 'strokeWidth', 'seed'] as const;
 
-function isDrawingElement(value: unknown): value is DrawingElement {
+export function isDrawingElement(value: unknown): value is DrawingElement {
   if (typeof value !== 'object' || value === null) {
     return false;
   }

@@ -438,7 +438,36 @@
  * no canvas. The page margin is 0 so browsers drop their own header/footer (date, URL, page count),
  * and the sheet's padding is repeated on every printed page (box-decoration-break: clone).
  */
+/* Text cursors and selections of other people. */
+.person-caret {
+  position: relative;
+  margin-inline: -1px;
+  border-left: 2px solid var(--person-color);
+  pointer-events: none;
+}
+
+.person-caret-label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 1px 6px;
+  border-radius: 4px 4px 4px 0;
+  background: var(--person-color);
+  color: #ffffff;
+  font: 500 11px/1.4 var(--font-sans, sans-serif);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.person-selection {
+  background: color-mix(in srgb, var(--person-color) 22%, transparent);
+}
+
 @media print {
+  .person-selection {
+    background: none;
+  }
+
   @page {
     size: A4;
     margin: 0;
@@ -453,6 +482,7 @@
   header,
   [role="toolbar"],
   .print-hidden,
+  .person-caret,
   .canvas-world > .drawing-layer,
   .drawing-outline,
   .drawing-handle {

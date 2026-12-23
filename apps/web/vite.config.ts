@@ -9,7 +9,8 @@ export default defineConfig({
   server: {
     port: 5173,
     // Same-origin /api in development, mirroring production where the API serves the built app.
-    proxy: { '/api': API_DEV_SERVER },
+    // Keeping the browser's host lets the API check that live connections come from this same site.
+    proxy: { '/api': { target: API_DEV_SERVER, ws: true, changeOrigin: false } },
   },
   test: {
     environment: 'jsdom',
