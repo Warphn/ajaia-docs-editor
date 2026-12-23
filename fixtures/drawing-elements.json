@@ -1,0 +1,168 @@
+[
+  {
+    "id": "example-rectangle",
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "width": 190,
+    "height": 80,
+    "angle": 0,
+    "stroke": "ink",
+    "fill": "yellow",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "label": "Rough idea",
+    "fontSize": 18
+  },
+  {
+    "id": "example-diamond",
+    "type": "diamond",
+    "x": 0,
+    "y": 150,
+    "width": 160,
+    "height": 100,
+    "angle": 0,
+    "stroke": "red",
+    "fill": "none",
+    "strokeWidth": 2,
+    "dashed": true,
+    "seed": 1,
+    "label": "",
+    "fontSize": 18
+  },
+  {
+    "id": "example-ellipse",
+    "type": "ellipse",
+    "x": 260,
+    "y": 0,
+    "width": 140,
+    "height": 80,
+    "angle": 15,
+    "stroke": "blue",
+    "fill": "blue",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "label": "API",
+    "fontSize": 18
+  },
+  {
+    "id": "example-arrow",
+    "type": "arrow",
+    "x": 95,
+    "y": 86,
+    "width": 0,
+    "height": 58,
+    "angle": 0,
+    "stroke": "ink",
+    "fill": "none",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        58
+      ]
+    ],
+    "startId": "example-rectangle",
+    "endId": "example-diamond"
+  },
+  {
+    "id": "example-line",
+    "type": "line",
+    "x": 260,
+    "y": 150,
+    "width": 100,
+    "height": 50,
+    "angle": 0,
+    "stroke": "green",
+    "fill": "none",
+    "strokeWidth": 4,
+    "dashed": false,
+    "seed": 1,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        50,
+        50
+      ],
+      [
+        100,
+        0
+      ]
+    ],
+    "startId": null,
+    "endId": null
+  },
+  {
+    "id": "example-pencil",
+    "type": "pencil",
+    "x": 400,
+    "y": 150,
+    "width": 40.5,
+    "height": 20,
+    "angle": 0,
+    "stroke": "orange",
+    "fill": "none",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "points": [
+      [
+        0,
+        0,
+        0.5
+      ],
+      [
+        20.2,
+        20,
+        0.75
+      ],
+      [
+        40.5,
+        4.1,
+        1
+      ]
+    ]
+  },
+  {
+    "id": "example-text",
+    "type": "text",
+    "x": 0,
+    "y": 280,
+    "width": 118.8,
+    "height": 50,
+    "angle": 0,
+    "stroke": "ink",
+    "fill": "none",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "text": "Sketch it\nhere <now>",
+    "fontSize": 20
+  },
+  {
+    "id": "example-image",
+    "type": "image",
+    "x": 260,
+    "y": 230,
+    "width": 40,
+    "height": 40,
+    "angle": 0,
+    "stroke": "ink",
+    "fill": "none",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+  }
+]
