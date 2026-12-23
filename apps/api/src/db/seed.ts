@@ -1,6 +1,7 @@
 import { hash } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { RFC_DOCUMENT_HTML, WELCOME_CANVAS_SCENE, WELCOME_DOCUMENT_HTML } from './demo-content.js';
 import { documents, documentShares, teamMembers, teams, users } from './schema.js';
 
 /** Shared password for every demo account. Documented in the README and on the login page. */
@@ -12,24 +13,9 @@ export const DEMO_USERS = [
   { email: 'carol@example.com', name: 'Carol Silva' },
 ] as const;
 
-const WELCOME_DOCUMENT_HTML = `
-<h1>Welcome to Dofa</h1>
-<p>This document is owned by <strong>Alice</strong> and shared with <strong>Bob</strong> as an <em>editor</em>.</p>
-<h2>Try it out</h2>
-<ul>
-  <li>Format text with <strong>bold</strong>, <em>italic</em> and <u>underline</u>.</li>
-  <li>Use headings and lists to structure your notes.</li>
-  <li>Open the <strong>Share</strong> dialog to grant access to a teammate.</li>
-</ul>
-<ol>
-  <li>Sign in as Bob in another browser.</li>
-  <li>Find this document under <em>Shared with me</em>.</li>
-</ol>
-`.trim();
-
 /**
  * Creates the demo accounts that do not exist yet. Safe to run on every startup.
- * The welcome document is only created together with Alice, so it is never duplicated.
+ * Personal documents are only created together with Alice, so they are never duplicated.
  */
 export async function seedDemoData(db: Database): Promise<void> {
   const passwordHash = await hash(DEMO_PASSWORD, 10);
@@ -65,6 +51,7 @@ export async function seedDemoData(db: Database): Promise<void> {
       ownerId: userIdsByEmail.get('alice@example.com')!,
       title: 'Welcome to Dofa',
       contentHtml: WELCOME_DOCUMENT_HTML,
+      canvasScene: WELCOME_CANVAS_SCENE,
     })
     .returning({ id: documents.id });
 
@@ -72,6 +59,21 @@ export async function seedDemoData(db: Database): Promise<void> {
     documentId: welcomeDocument!.id,
     userId: userIdsByEmail.get('bob@example.com')!,
     role: 'editor',
+  });
+
+  const [rfcDocument] = await db
+    .insert(documents)
+    .values({
+      ownerId: userIdsByEmail.get('bob@example.com')!,
+      title: 'RFC: Idempotent payment webhooks',
+      contentHtml: RFC_DOCUMENT_HTML,
+    })
+    .returning({ id: documents.id });
+
+  await db.insert(documentShares).values({
+    documentId: rfcDocument!.id,
+    userId: userIdsByEmail.get('alice@example.com')!,
+    role: 'viewer',
   });
 }
 
