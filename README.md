@@ -1,6 +1,6 @@
 # Dofa Docs
 
-**Docs, done faster.** A document editor for product and engineering teams, with a whiteboard around the page: write, sketch next to the text, drag the sketch in, and share.
+**Docs, done faster.** A document editor for product and engineering teams, with a whiteboard around the page: write together in real time, sketch next to the text, drag the sketch in, and share.
 
 [![CI](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml)
 
@@ -8,14 +8,17 @@
 
 **[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up. The accounts are public, so the examples are restored about once a day.
 
+![Two people editing the same document side by side, each seeing the other's cursor, text and drawing as they happen](docs/screenshots/live-editing.gif)
+
 ## What it does
 
+- **Live editing.** Everyone with the document open sees text, title and drawings change as they happen, with each person's cursor and name. Work done offline is merged when the connection returns.
 - **Rich text on real A4 pages.** Page-break guides show where the PDF will break, because the editor and the PDF use the same layout.
 - **A canvas around the page.** Sketch with Dofa's own hand-drawn tools and drag a drawing into the document, where it stays editable.
 - **Diagrams as text.** Mermaid blocks with live preview.
 - **Import and export.** `.docx`, `.md` and `.txt` in; PDF and Markdown out.
 - **Sharing and teams.** Viewer and editor roles per document, plus team workspaces where every member can edit.
-- **Autosave that never overwrites someone else's work,** templates for specs, RFCs and postmortems, and dark mode.
+- **Templates** for specs, RFCs and postmortems, and dark mode.
 
 | Dark mode | Diagrams with live preview |
 |---|---|
@@ -25,14 +28,15 @@
 
 ## Engineering highlights
 
-- **Lost updates are impossible.** Each save sends the version it was based on, and the update only applies if that version is still current. A stale save gets a 409 instead of replacing newer work. ([decision 8](docs/decisions.md#8-autosave-with-optimistic-concurrency-no-real-time-collaboration))
+- **Simultaneous edits merge instead of competing.** Text, title and drawings are one [Yjs](https://yjs.dev) document per page, so two people can change the same paragraph or canvas and both keep their work. Undo only takes back what you did. ([decision 25](docs/decisions.md#25-live-editing-with-yjs-on-the-same-server))
+- **The server does not trust live changes.** Every change is checked before anyone else receives it, names in the presence list come from the session, and losing access disconnects the person right away. ([backend](docs/backend.md#live-editing))
 - **One access rule, resolved in one query.** Owner, team membership and share role are combined in a single pure function. Documents you cannot see return 404, so their existence is not revealed. ([database](docs/database/database.md#access-rule))
 - **API docs that cannot drift.** One Zod schema per route validates the request, types the handler and generates the OpenAPI document. ([decision 3](docs/decisions.md#3-fastify--zod-type-provider))
-- **A drawing engine that cannot lose your sketch.** Canvas and document share one SVG renderer. Drawings move between them with undo from either side, and the two saves are ordered so an element is never missing from both. ([frontend](docs/frontend.md#moving-drawings-without-losing-them))
+- **A drawing engine that does not lose your sketch.** Canvas and document share one SVG renderer, and a move between them is one change with one undo step. Thousands of random sequences of moves and undos by two people check that no shape disappears. ([frontend](docs/frontend.md#moving-drawings-without-losing-them))
 - **Shared HTML is sanitized on the server** with an allowlist that mirrors the editor, which prevents stored XSS. ([decision 5](docs/decisions.md#5-store-content-as-sanitized-html))
 - **Tests run real SQL, with no setup.** They use Postgres compiled to WebAssembly locally, and CI repeats the API suite on Postgres 17. ([testing](docs/testing.md))
 
-**Stack:** TypeScript, React 19, TipTap, TanStack Query, Tailwind CSS 4 · Fastify 5, Zod, Drizzle ORM, PostgreSQL · Vitest, GitHub Actions, Render, Neon
+**Stack:** TypeScript, React 19, TipTap, Yjs, TanStack Query, Tailwind CSS 4 · Fastify 5, Hocuspocus (WebSocket), Zod, Drizzle ORM, PostgreSQL · Vitest, GitHub Actions, Render, Neon
 
 ## Run it
 
@@ -41,10 +45,10 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 427 tests, API and web
+npm test         # 503 tests, API and web
 ```
 
-Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try sharing, sign in as two people in different browsers.
+Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try live editing, sign in as two people in different browsers and open a document shared between them, such as **Welcome to Dofa** (Alice and Bob).
 
 To run the production build on a single port: `npm run build && npm start`, then open http://localhost:3000. Settings are listed in [`apps/api/.env.example`](apps/api/.env.example).
 
@@ -55,7 +59,7 @@ The backend API is documented with **Swagger / OpenAPI**:
 - **Local:** http://localhost:3000/api/docs
 - **Live:** https://dofa-docs.onrender.com/api/docs
 
-Run `POST /api/auth/login` there first; the browser keeps the session cookie for the other endpoints.
+Run `POST /api/auth/login` there first; the browser keeps the session cookie for the other endpoints. Document content is edited over the WebSocket at `/api/collaboration`, which Swagger lists and [backend](docs/backend.md#live-editing) explains.
 
 ## Deploy
 
@@ -68,16 +72,16 @@ Migrations and demo data are applied on startup. On a public demo, set `DEMO_RES
 
 ## Limits and next steps
 
-- **No live co-editing yet.** Conflicts are detected, not merged. This is the next step, using Yjs over WebSockets.
+- **One server.** Live editing keeps open documents in the memory of a single instance. Running several would need Redis between them ([decision 25](docs/decisions.md#25-live-editing-with-yjs-on-the-same-server)).
 - No sign-up, comments or version history. Teams have no roles or member removal.
-- Drawings are not merged: when two people change the same canvas, the second is asked to reload. Phones show drawings read-only.
+- When two people change the same shape, or the same drawing inside the page, at the same moment, the last change wins. Phones show drawings read-only.
 - The canvas has no shape library, grouping, rotation or image pasting.
 
 ## Documentation
 
 | Doc | Contents |
 |---|---|
-| [Architecture](docs/architecture.md) | Priorities, system overview, life of a save |
+| [Architecture](docs/architecture.md) | Priorities, system overview, life of a change |
 | [Decision log](docs/decisions.md) | Each choice with its alternatives and tradeoffs |
 | [Backend](docs/backend.md) · [Frontend](docs/frontend.md) · [Database](docs/database/database.md) | How each part works |
 | [Testing](docs/testing.md) | What each suite proves |

@@ -34,9 +34,10 @@ The same migrations run on both engines at startup (`connectDatabase` in [`clien
 | `owner_id` | uuid | FK → `users.id`, `ON DELETE CASCADE` |
 | `team_id` | uuid, nullable | FK → `teams.id`, `ON DELETE SET NULL`. Team the document was created in; null for personal documents |
 | `title` | text | 1–200 chars (validated by the API) |
-| `content_html` | text | Sanitized HTML; may embed images as `data:image/*` URIs (see [decisions](../decisions.md#5-store-content-as-sanitized-html)) |
-| `version` | integer | Incremented on every write; used for optimistic concurrency |
-| `canvas_scene` | jsonb, nullable | Canvas around the page: `{ version: 2, elements, pagePosition }`. Rows not edited since the previous canvas keep its format. Saved separately, checked for concurrent edits by a hash of the stored scene, and excluded from document queries because it can be large. Drawings inside the document are part of `content_html` |
+| `collab_state` | bytea, nullable | Live document (Yjs): text, title and canvas. **Source of truth** once the document has been opened; null before that. Excluded from document queries |
+| `content_html` | text | Sanitized HTML, a readable copy of the text for exports and for converting on first opening; may embed images as `data:image/*` URIs (see [decisions](../decisions.md#5-store-content-as-sanitized-html)) |
+| `version` | integer | Incremented on every write. No longer used to detect conflicts; kept so the previous release keeps working during a deploy |
+| `canvas_scene` | jsonb, nullable | Canvas around the page: `{ version: 2, elements, pagePosition }`, a readable copy like `content_html`. Documents not opened since the previous canvas keep its format. Excluded from document queries because it can be large. Drawings inside the document are part of `content_html` |
 | `created_at`, `updated_at` | timestamptz | |
 
 Indexes: `documents_owner_id_idx (owner_id)` — "My documents" list; `documents_team_id_idx (team_id)` — a team's documents.
@@ -67,6 +68,10 @@ Index: `document_shares_user_id_idx (user_id)` — "Shared with me" list. The co
 | `created_at` | timestamptz | |
 
 Index: `team_members_user_id_idx (user_id)` — "my teams". The composite PK covers lookups by team.
+
+## Live state and readable copies
+
+`title`, `content_html` and `canvas_scene` are written in the same transaction as `collab_state`, so they never disagree with it. They cost some storage and keep lists, templates, imports and a possible move away from Yjs simple. **Do not edit them by hand** once `collab_state` is set: the next live save would overwrite the change.
 
 ## Relationships
 

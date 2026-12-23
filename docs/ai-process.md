@@ -90,7 +90,7 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 
 - "Sharing" means access between named accounts, not public links.
 - "File upload" means importing a file into a new editable document.
-- Simultaneous editing must not lose data, but does not need to merge live.
+- Simultaneous editing must not lose data. The first version refused the second save; edits now merge live.
 
 ## Timeline
 
@@ -98,7 +98,7 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 |---|---|
 | First 2 hours | Plan, API, tests, web app, deploy, templates and Mermaid diagrams |
 | Same day, from product feedback | Canvas around the page, drawing mode, A4 export, library fixes, team workspaces, Markdown export, dark mode |
-| Relaunch, December 2026 | New name, permanent database, realistic demo content, CI, rewritten README |
+| Relaunch, December 2026 | New name, permanent database, realistic demo content, CI, rewritten README, native canvas, live editing |
 
 ## Relaunch notes
 
@@ -113,3 +113,10 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 - **Failures were provoked, not assumed:** the browser run blocked each of the two save requests during a move, to see that the drawing survived.
 - **A license checked at the source:** the font file only says "All rights reserved". The publisher's page states the open license, so the font ships with that license text and a credit.
 - **The final review found what the tests had not:** a separate review pass over the whole branch reported 14 problems, several able to lose a drawing: a second person's outdated tab overwriting the canvas, undo after resizing the window, a text box closed by going back, and the text tool broken under `npm run dev`. All were fixed, most with a test first, and the main ones were checked again in a browser.
+
+## Live editing notes
+
+- **A question answered before code:** the product owner asked about Kafka. The agent explained that a broker carries messages but does not merge edits, and that one server has nobody to send them to. The reasoning is in [decision 25](./decisions.md#25-live-editing-with-yjs-on-the-same-server).
+- **More code removed than expected:** two save loops, version checks and the ordering between them, all built for the previous model, were replaced by one shared document.
+- **Random sequences paid off again:** undo is the library's job, and it looked right by hand. Random sequences by two people showed shapes disappearing: Yjs skips the parts of an undo that someone else changed. The first fix covered only the reported case and failed on others, so it was replaced by a general rule, then checked with 7,000 sequences.
+- **Tests that were wrong, not the app:** in the first browser run a line vanished while two people typed. The script had selected it and pressed a key that does not clear the selection on macOS. The cause was confirmed before changing anything.
