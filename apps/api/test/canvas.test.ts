@@ -1,11 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { DEMO_PASSWORD } from '../src/db/seed.js';
+import { documents } from '../src/db/schema.js';
 import { SESSION_COOKIE_NAME } from '../src/lib/authentication.js';
 import { MAX_CANVAS_BODY_BYTES } from '../src/modules/canvas/canvas.schemas.js';
 import { createTestApp, type TestContext } from './test-app.js';
 
-const RECTANGLE = { id: 'shape-1', type: 'rectangle', x: -300, y: 40, width: 120, height: 80 };
-const SCENE = { elements: [RECTANGLE], files: {}, pagePosition: { x: 40, y: 0 } };
+// Example with every element type, also read by the web app's tests.
+const EXAMPLE_ELEMENTS = JSON.parse(
+  readFileSync(new URL('../../../fixtures/drawing-elements.json', import.meta.url), 'utf8'),
+) as Record<string, unknown>[];
+const SCENE = { version: 2, elements: EXAMPLE_ELEMENTS, pagePosition: { x: 40, y: 0 } };
+const LEGACY_SCENE = {
+  elements: [{ id: 'shape-1', type: 'rectangle', x: -300, y: 40, width: 120, height: 80 }],
+  files: {},
+  pagePosition: { x: 40, y: 0 },
+};
 
 describe('document canvas', () => {
   let context: TestContext;
@@ -83,17 +94,48 @@ describe('document canvas', () => {
   });
 
   it('rejects a scene without a page position with 400', async () => {
-    const response = await canvasRequest(cookies.alice!, 'PUT', { elements: [] });
+    const response = await canvasRequest(cookies.alice!, 'PUT', { version: 2, elements: [] });
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error).toBe('VALIDATION_ERROR');
+  });
+
+  it.each([
+    ['an unknown element type', { type: 'iframe' }],
+    ['a color outside the palette', { stroke: '#ff0000' }],
+    ['a missing position', { x: null }],
+    ['an unknown field', { onClick: 'alert(1)' }],
+  ])('rejects %s with 400', async (_description, change) => {
+    const response = await canvasRequest(cookies.alice!, 'PUT', {
+      ...SCENE,
+      elements: [{ ...EXAMPLE_ELEMENTS[0], ...change }],
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('rejects pictures that are not embedded images', async () => {
+    const image = EXAMPLE_ELEMENTS.find((element) => element.type === 'image');
+    const response = await canvasRequest(cookies.alice!, 'PUT', {
+      ...SCENE,
+      elements: [{ ...image, source: 'https://tracker.example/pixel.png' }],
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('still returns a scene saved in the old format, but no longer accepts it', async () => {
+    await context.db.update(documents).set({ canvasScene: LEGACY_SCENE }).where(eq(documents.id, documentId));
+
+    expect((await canvasRequest(cookies.alice!, 'GET')).json().scene).toEqual(LEGACY_SCENE);
+    expect((await canvasRequest(cookies.alice!, 'PUT', LEGACY_SCENE)).statusCode).toBe(400);
   });
 
   it('rejects scenes over the size limit with 413', async () => {
     const hugeText = 'x'.repeat(MAX_CANVAS_BODY_BYTES);
     const response = await canvasRequest(cookies.alice!, 'PUT', {
       ...SCENE,
-      elements: [{ ...RECTANGLE, type: 'text', text: hugeText }],
+      elements: [{ ...EXAMPLE_ELEMENTS[0], label: hugeText }],
     });
 
     expect(response.statusCode).toBe(413);

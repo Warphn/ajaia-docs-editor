@@ -18,8 +18,8 @@ export const canvasRoutes: FastifyPluginAsyncZod<CanvasRoutesOptions> = async (a
     {
       schema: {
         tags: ['canvas'],
-        summary: 'Load the whiteboard around a document',
-        description: 'Drawings and page position. Available to anyone with access to the document.',
+        summary: 'Load the canvas around a document',
+        description: 'Drawings and page position. Available to anyone with access to the document. Scenes saved before version 2 are returned in their original format.',
         security: sessionSecurity,
         params: documentIdParamsSchema,
         response: { 200: canvasResponseSchema, 401: errorResponseSchema, 404: errorResponseSchema },
@@ -36,9 +36,9 @@ export const canvasRoutes: FastifyPluginAsyncZod<CanvasRoutesOptions> = async (a
       bodyLimit: MAX_CANVAS_BODY_BYTES,
       schema: {
         tags: ['canvas'],
-        summary: 'Save the whiteboard around a document',
+        summary: 'Save the canvas around a document',
         description:
-          'Owner or editor only. Replaces the whole scene (last write wins). ' +
+          'Owner or editor only. Replaces the whole scene (last write wins); only format version 2 is accepted. ' +
           `Max ${MAX_CANVAS_BODY_BYTES / (1024 * 1024)} MB. The canvas is never part of the printed document.`,
         security: sessionSecurity,
         params: documentIdParamsSchema,

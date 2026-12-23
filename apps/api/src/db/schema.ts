@@ -1,12 +1,9 @@
 import { getTableColumns } from 'drizzle-orm';
 import { index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { StoredCanvasScene } from '../modules/canvas/canvas.schemas.js';
 
-/** Excalidraw scene stored as-is; validated at the API boundary (canvas module). */
-export interface CanvasSceneRecord {
-  elements: Record<string, unknown>[];
-  files: Record<string, Record<string, unknown>>;
-  pagePosition: { x: number; y: number };
-}
+/** Validated at the API boundary (canvas module). Rows saved before version 2 keep the old format. */
+export type CanvasSceneRecord = StoredCanvasScene;
 
 export const shareRoleEnum = pgEnum('share_role', ['viewer', 'editor']);
 
@@ -61,7 +58,7 @@ export const documents = pgTable(
     contentHtml: text('content_html').notNull().default(''),
     // Incremented on every write; clients send the version they edited to detect concurrent overwrites.
     version: integer('version').notNull().default(1),
-    // Whiteboard around the page (drawings + page position). Never part of the printed document.
+    // Canvas around the page (drawings + page position). Never part of the printed document.
     canvasScene: jsonb('canvas_scene').$type<CanvasSceneRecord>(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

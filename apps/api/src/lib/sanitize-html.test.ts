@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sanitizeDocumentHtml } from './sanitize-html.js';
 
@@ -89,5 +90,33 @@ describe('sanitizeDocumentHtml', () => {
     const html = '<div data-type="mermaid" data-source="erDiagram\n  DOC ||--o{ SHARE : &quot;shared via&quot;"></div>';
 
     expect(sanitizeDocumentHtml(html)).toBe(html);
+  });
+
+  describe('drawing blocks', () => {
+    const escapeAttribute = (value: string) =>
+      value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    const drawingBlock = (json: string, id = 'drawing-1') =>
+      `<div data-type="drawing" data-drawing-id="${id}" data-drawing="${escapeAttribute(json)}"></div>`;
+
+    it('keeps every element of a valid drawing', () => {
+      const exampleFile = new URL('../../../../fixtures/drawing-elements.json', import.meta.url);
+      const html = drawingBlock(JSON.stringify(JSON.parse(readFileSync(exampleFile, 'utf8'))));
+
+      expect(sanitizeDocumentHtml(html)).toBe(html);
+    });
+
+    it.each([
+      ['broken JSON', drawingBlock('{oops')],
+      ['an unknown element', drawingBlock('[{"type":"script"}]')],
+      ['no id', '<div data-type="drawing" data-drawing="[]"></div>'],
+    ])('refuses a drawing with %s instead of dropping it', (_description, html) => {
+      expect(() => sanitizeDocumentHtml(html)).toThrow(expect.objectContaining({ statusCode: 400, errorCode: 'INVALID_DRAWING' }));
+    });
+
+    it('removes drawing data from any other block', () => {
+      expect(sanitizeDocumentHtml('<div data-type="mermaid" data-source="A" data-drawing="{}"></div>')).toBe(
+        '<div data-type="mermaid" data-source="A"></div>',
+      );
+    });
   });
 });

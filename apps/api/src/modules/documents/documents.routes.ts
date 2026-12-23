@@ -83,7 +83,8 @@ export const documentsRoutes: FastifyPluginAsyncZod<DocumentsRoutesOptions> = as
         description:
           'Requires owner or editor access. `version` must match the stored version, ' +
           'otherwise 409 is returned so concurrent edits are never silently overwritten. ' +
-          'Content HTML is sanitized before storage.',
+          'Content HTML is sanitized before storage. A drawing block with invalid data is rejected ' +
+          'with 400 `INVALID_DRAWING` instead of being dropped.',
         security: sessionSecurity,
         params: documentIdParamsSchema,
         body: updateDocumentBodySchema,
