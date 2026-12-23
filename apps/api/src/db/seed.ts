@@ -16,8 +16,9 @@ export const DEMO_USERS = [
 /**
  * Creates the demo accounts that do not exist yet. Safe to run on every startup.
  * Personal documents are only created together with Alice, so they are never duplicated.
+ * `accountIds` (by email) re-creates accounts under known ids, which keeps their sessions valid.
  */
-export async function seedDemoData(db: Database): Promise<void> {
+export async function seedDemoData(db: Database, accountIds: ReadonlyMap<string, string> = new Map()): Promise<void> {
   const passwordHash = await hash(DEMO_PASSWORD, 10);
   const userIdsByEmail = new Map<string, string>();
   let aliceWasCreated = false;
@@ -31,7 +32,7 @@ export async function seedDemoData(db: Database): Promise<void> {
 
     const [createdUser] = await db
       .insert(users)
-      .values({ ...demoUser, passwordHash })
+      .values({ ...demoUser, passwordHash, id: accountIds.get(demoUser.email) })
       .returning({ id: users.id });
     userIdsByEmail.set(demoUser.email, createdUser!.id);
     if (demoUser.email === 'alice@example.com') {

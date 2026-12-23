@@ -60,6 +60,8 @@ export const api = {
   logout: () => request<void>('POST', '/api/auth/logout'),
   getCurrentUser: () => request<{ user: User }>('GET', '/api/auth/me'),
 
+  getDemoSettings: () => request<{ resetIntervalHours: number | null }>('GET', '/api/demo'),
+
   listDocuments: () => request<DocumentList>('GET', '/api/documents'),
   createDocument: (input: { title?: string; templateId?: string; teamId?: string } = {}) =>
     request<DocumentDetail>('POST', '/api/documents', input),

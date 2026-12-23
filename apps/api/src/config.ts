@@ -10,6 +10,8 @@ export interface AppConfig {
   jwtSecret: string;
   isProduction: boolean;
   seedDemoData: boolean;
+  /** Restore the demo data after this many hours; undefined means never. Deletes what visitors created. */
+  demoResetHours: number | undefined;
 }
 
 const DEVELOPMENT_JWT_SECRET = 'development-only-secret-do-not-use-in-production';
@@ -30,5 +32,17 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
     jwtSecret,
     isProduction,
     seedDemoData: environment.SEED_DEMO_DATA !== 'false',
+    demoResetHours: parseDemoResetHours(environment.DEMO_RESET_HOURS),
   };
+}
+
+function parseDemoResetHours(value: string | undefined): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const hours = Number(value);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    throw new Error('DEMO_RESET_HOURS must be a positive number of hours, or empty to never reset.');
+  }
+  return hours;
 }

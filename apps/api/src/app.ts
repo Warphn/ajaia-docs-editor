@@ -18,6 +18,7 @@ import { canvasRoutes } from './modules/canvas/canvas.routes.js';
 import { createCanvasService } from './modules/canvas/canvas.service.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { documentsRoutes } from './modules/documents/documents.routes.js';
+import { demoRoutes } from './modules/demo/demo.routes.js';
 import { createDocumentsService } from './modules/documents/documents.service.js';
 import { importsRoutes } from './modules/imports/imports.routes.js';
 import { sharesRoutes } from './modules/shares/shares.routes.js';
@@ -32,6 +33,8 @@ export interface AppOptions {
   isProduction: boolean;
   /** Absolute path of the built web app; when set, the SPA is served from the same origin. */
   webDistDir?: string | undefined;
+  /** Shown to visitors: hours between restores of the demo data. */
+  demoResetHours?: number | undefined;
   logger?: boolean;
 }
 
@@ -60,6 +63,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         { name: 'teams', description: 'Project teams: members can open and edit every document created in the team' },
         { name: 'templates', description: 'Starting points for common tech-team documents' },
         { name: 'canvas', description: 'Whiteboard around the document page (drawings, page position)' },
+        { name: 'demo', description: 'Settings of the public demo' },
         { name: 'health', description: 'Service status' },
       ],
       components: {
@@ -83,6 +87,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(sharesRoutes, { sharesService });
   await app.register(teamsRoutes, { teamsService: createTeamsService(options.db), documentsService });
   await app.register(templatesRoutes);
+  await app.register(demoRoutes, { demoResetHours: options.demoResetHours });
   await app.register(canvasRoutes, { canvasService: createCanvasService(options.db) });
 
   app.withTypeProvider<ZodTypeProvider>().get(

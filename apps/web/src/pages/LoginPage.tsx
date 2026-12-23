@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
+import { api } from '../api/client';
 import { useCurrentUser, useLogin } from '../auth/use-current-user';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
@@ -18,6 +20,8 @@ export function LoginPage() {
   const location = useLocation();
   const currentUser = useCurrentUser();
   const login = useLogin();
+  const demoSettings = useQuery({ queryKey: ['demo-settings'], queryFn: api.getDemoSettings, staleTime: Infinity });
+  const resetIntervalHours = demoSettings.data?.resetIntervalHours;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -88,6 +92,11 @@ export function LoginPage() {
           <p className="mt-0.5 text-sm text-ink-muted">
             Sign in as two people in different browsers to try sharing. Password: <code className="font-mono">{DEMO_PASSWORD}</code>
           </p>
+          {resetIntervalHours && (
+            <p className="mt-1 text-sm text-ink-muted">
+              These accounts are public. Changes are erased and the examples restored about every {resetIntervalHours} hours.
+            </p>
+          )}
           <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-sheet">
             {DEMO_ACCOUNTS.map((account) => (
               <li key={account.email}>
