@@ -64,4 +64,18 @@ describe('createCanvasSaver', () => {
     await saver.flush();
     expect(save).not.toHaveBeenCalled();
   });
+
+  it('has unsaved changes until the request that carries them succeeds', async () => {
+    const save = vi.fn((_scene: DrawingScene) => Promise.resolve()).mockRejectedValueOnce(new Error('offline'));
+    const { saver } = setUp(save);
+    expect(saver.hasUnsavedChanges()).toBe(false);
+    saver.queue();
+    expect(saver.hasUnsavedChanges()).toBe(true);
+    const failedAttempt = saver.flush();
+    expect(saver.hasUnsavedChanges()).toBe(true);
+    await expect(failedAttempt).rejects.toThrow('offline');
+    expect(saver.hasUnsavedChanges()).toBe(true);
+    await saver.flush();
+    expect(saver.hasUnsavedChanges()).toBe(false);
+  });
 });

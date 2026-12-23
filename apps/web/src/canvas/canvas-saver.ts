@@ -51,6 +51,8 @@ export function createCanvasSaver({ initialElements, buildScene, save, onStatusC
 
   return {
     getSavedElements: () => savedElements,
+    /** True until the server confirms the latest drawings. */
+    hasUnsavedChanges: () => hasUnsavedChanges || requestInFlight !== null,
     flush,
     queue() {
       hasUnsavedChanges = true;

@@ -133,6 +133,17 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     };
   }, [canEdit, saver, store]);
 
+  // Warn before closing the tab while drawings are not yet stored, as the document does for its text.
+  useEffect(() => {
+    const warnAboutUnsavedDrawings = (event: BeforeUnloadEvent) => {
+      if (saver.hasUnsavedChanges()) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', warnAboutUnsavedDrawings);
+    return () => window.removeEventListener('beforeunload', warnAboutUnsavedDrawings);
+  }, [saver]);
+
   // Not cleared on unmount: the document's last save, sent while leaving, still needs it.
   useEffect(() => {
     saveGuardRef.current = {
