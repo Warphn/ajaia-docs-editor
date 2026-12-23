@@ -1,4 +1,4 @@
-import type { CanvasSceneRecord } from './schema.js';
+import type { CanvasScene } from '../modules/canvas/canvas.schemas.js';
 
 /**
  * Documents shown to demo visitors. HTML must only use markup the editor supports;
@@ -52,112 +52,60 @@ export const RFC_DOCUMENT_HTML = [
   '<blockquote><p>How long do we keep event ids? The provider retries for three days.</p></blockquote>',
 ].join('');
 
-const INK = '#1e1e1e';
-const HAND_DRAWN_FONT = 1;
-const LINE_HEIGHT = 1.25;
-
-interface ElementGeometry {
-  id: string;
+interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-/** Fields every Excalidraw element needs; the seed is fixed so the sketch looks the same on every load. */
-function baseElement(type: string, geometry: ElementGeometry) {
+/** The seed is fixed per element so the sketch looks the same on every load. */
+function baseElement(id: string, box: Box, seed: number) {
   return {
-    ...geometry,
-    type,
+    id,
+    ...box,
     angle: 0,
-    strokeColor: INK,
-    backgroundColor: 'transparent',
-    fillStyle: 'solid',
+    stroke: 'ink' as const,
+    fill: 'none' as const,
     strokeWidth: 2,
-    strokeStyle: 'solid',
-    roughness: 1,
-    opacity: 100,
-    groupIds: [],
-    frameId: null,
-    roundness: null,
-    seed: 1,
-    version: 1,
-    versionNonce: 1,
-    isDeleted: false,
-    boundElements: null,
-    updated: 1,
-    link: null,
-    locked: false,
+    dashed: false,
+    seed,
   };
 }
 
-function textElement(geometry: ElementGeometry, text: string, fontSize: number, containerId: string | null = null) {
-  return {
-    ...baseElement('text', geometry),
-    text,
-    originalText: text,
-    fontSize,
-    fontFamily: HAND_DRAWN_FONT,
-    lineHeight: LINE_HEIGHT,
-    textAlign: containerId ? 'center' : 'left',
-    verticalAlign: containerId ? 'middle' : 'top',
-    containerId,
-    autoResize: true,
-  };
+function stickyNote(id: string, box: Box, label: string, fill: 'yellow' | 'blue' | 'green', seed: number) {
+  return { ...baseElement(id, box, seed), type: 'rectangle' as const, fill, label, fontSize: 18 };
 }
 
-function stickyNote(geometry: ElementGeometry, text: string, backgroundColor: string) {
-  const textId = `${geometry.id}-text`;
-  const fontSize = 18;
-  const textHeight = text.split('\n').length * fontSize * LINE_HEIGHT;
-  return [
-    {
-      ...baseElement('rectangle', geometry),
-      backgroundColor,
-      roundness: { type: 3 },
-      boundElements: [{ id: textId, type: 'text' }],
-    },
-    textElement(
-      {
-        id: textId,
-        x: geometry.x + 10,
-        y: geometry.y + (geometry.height - textHeight) / 2,
-        width: geometry.width - 20,
-        height: textHeight,
-      },
-      text,
-      fontSize,
-      geometry.id,
-    ),
-  ];
-}
-
-function arrow(geometry: ElementGeometry) {
+/** Straight down from one note to the next, already leaving the gap the editor keeps from each outline. */
+function downwardArrow(id: string, box: Box, startId: string, endId: string, seed: number) {
   return {
-    ...baseElement('arrow', geometry),
+    ...baseElement(id, box, seed),
+    type: 'arrow' as const,
     points: [
       [0, 0],
-      [geometry.width, geometry.height],
-    ],
-    lastCommittedPoint: null,
-    startBinding: null,
-    endBinding: null,
-    startArrowhead: null,
-    endArrowhead: 'arrow',
-    elbowed: false,
+      [box.width, box.height],
+    ] satisfies [number, number][],
+    startId,
+    endId,
   };
 }
 
 /** The page is about 794 units wide starting at x = 0, so the sketch sits in the space on its right. */
-export const WELCOME_CANVAS_SCENE: CanvasSceneRecord = {
+export const WELCOME_CANVAS_SCENE: CanvasScene = {
+  version: 2,
   elements: [
-    textElement({ id: 'sketch-title', x: 840, y: 40, width: 200, height: 30 }, 'Sketch it here', 24),
-    ...stickyNote({ id: 'note-idea', x: 840, y: 95, width: 190, height: 80 }, 'Rough idea', '#ffec99'),
-    arrow({ id: 'arrow-idea-sketch', x: 935, y: 185, width: 0, height: 45 }),
-    ...stickyNote({ id: 'note-sketch', x: 840, y: 240, width: 190, height: 80 }, 'Quick sketch', '#a5d8ff'),
-    arrow({ id: 'arrow-sketch-document', x: 935, y: 330, width: 0, height: 45 }),
-    ...stickyNote({ id: 'note-document', x: 840, y: 385, width: 190, height: 80 }, 'Drag it onto\nthe page', '#b2f2bb'),
+    {
+      ...baseElement('sketch-title', { x: 840, y: 40, width: 184.8, height: 30 }, 101),
+      type: 'text',
+      text: 'Sketch it here',
+      fontSize: 24,
+    },
+    stickyNote('note-idea', { x: 840, y: 95, width: 190, height: 80 }, 'Rough idea', 'yellow', 102),
+    downwardArrow('arrow-idea-sketch', { x: 935, y: 181, width: 0, height: 53 }, 'note-idea', 'note-sketch', 103),
+    stickyNote('note-sketch', { x: 840, y: 240, width: 190, height: 80 }, 'Quick sketch', 'blue', 104),
+    downwardArrow('arrow-sketch-document', { x: 935, y: 326, width: 0, height: 53 }, 'note-sketch', 'note-document', 105),
+    stickyNote('note-document', { x: 840, y: 385, width: 190, height: 80 }, 'Drag it onto\nthe page', 'green', 106),
   ],
-  files: {},
   pagePosition: { x: 0, y: 0 },
 };
