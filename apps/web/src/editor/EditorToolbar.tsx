@@ -13,6 +13,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { Divider, ToolbarButton } from '../components/ToolbarButton';
+import { ToolbarSelect } from '../components/ToolbarSelect';
 import { DrawingStyleControls, DrawingToolButtons, useActiveDrawingStyle } from '../drawing/DrawingToolbar';
 import type { DrawingTools } from '../drawing/drawing-tools';
 import type { UndoHistory } from '../live/use-undo-history';
@@ -27,46 +28,47 @@ const BLOCK_STYLE_LABELS: Record<BlockStyle, string> = {
   heading3: 'Heading 3',
 };
 
-const TOOLBAR_CLASSES = 'flex min-h-11.5 flex-wrap items-center gap-0.5 border-b border-line bg-sheet px-2 py-1.5 sm:px-4';
+const TOOLBAR_CLASSES =
+  'flex min-h-11.5 items-center gap-0.5 border-b border-line bg-sheet px-2 py-1.5 sm:px-4 md:flex-wrap lg:justify-center ' +
+  // On phones, one row that scrolls sideways leaves more room for the text.
+  'max-md:overflow-x-auto max-md:*:shrink-0';
 
 interface EditorToolbarProps {
   editor: Editor;
   history: UndoHistory;
+  /** Null where there is no canvas. */
   drawingTools: DrawingTools | null;
+  /** The drawing tools have a palette of their own, beside the page. */
+  hasPalette: boolean;
 }
 
 /**
- * Text formatting and, where the canvas is available, the drawing tools. While drawing, the colors and
- * stroke take the place of the text formatting, so nothing ever floats over the page.
+ * Text formatting. While drawing, or with a drawing selected, its font, colors and stroke take that
+ * place, so nothing ever floats over the page.
  */
-export function EditorToolbar({ editor, history, drawingTools }: EditorToolbarProps) {
+export function EditorToolbar({ editor, history, drawingTools, hasPalette }: EditorToolbarProps) {
   return (
     <div role="toolbar" aria-label="Formatting" className={TOOLBAR_CLASSES}>
-      {drawingTools ? (
-        <DrawingAwareControls editor={editor} history={history} tools={drawingTools} />
-      ) : (
-        <TextControls editor={editor} history={history} />
+      {drawingTools && !hasPalette && (
+        <>
+          <DrawingToolButtons tools={drawingTools} />
+          <Divider />
+        </>
       )}
+      <ToolbarButton icon={Undo2} label="Undo (Ctrl+Z)" onClick={history.undo} disabled={!history.canUndo} />
+      <ToolbarButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={history.redo} disabled={!history.canRedo} />
+      <Divider />
+      {drawingTools ? <DrawingAwareControls editor={editor} tools={drawingTools} /> : <TextControls editor={editor} />}
     </div>
   );
 }
 
-function DrawingAwareControls({ editor, history, tools }: { editor: Editor; history: UndoHistory; tools: DrawingTools }) {
+function DrawingAwareControls({ editor, tools }: { editor: Editor; tools: DrawingTools }) {
   const activeStyle = useActiveDrawingStyle(tools);
-  return (
-    <>
-      <DrawingToolButtons tools={tools} />
-      <Divider />
-      {activeStyle ? (
-        <DrawingStyleControls tools={tools} active={activeStyle} />
-      ) : (
-        <TextControls editor={editor} history={history} />
-      )}
-    </>
-  );
+  return activeStyle ? <DrawingStyleControls tools={tools} active={activeStyle} /> : <TextControls editor={editor} />;
 }
 
-function TextControls({ editor, history }: { editor: Editor; history: UndoHistory }) {
+function TextControls({ editor }: { editor: Editor }) {
   // Subscribing through useEditorState re-renders the toolbar only when these values change.
   const state = useEditorState({
     editor,
@@ -104,32 +106,18 @@ function TextControls({ editor, history }: { editor: Editor; history: UndoHistor
 
   return (
     <>
-      <ToolbarButton icon={Undo2} label="Undo (Ctrl+Z)" onClick={history.undo} disabled={!history.canUndo} />
-      <ToolbarButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={history.redo} disabled={!history.canRedo} />
-      <Divider />
-      <label className="sr-only" htmlFor="block-style">
-        Text style
-      </label>
-      <select
-        id="block-style"
-        value={state.blockStyle}
-        onChange={(event) => applyBlockStyle(event.target.value as BlockStyle)}
-        className="h-8 rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-line focus:border-primary"
-      >
+      <ToolbarSelect label="Text style" value={state.blockStyle} onChange={(value) => applyBlockStyle(value as BlockStyle)} className="w-31">
         {Object.entries(BLOCK_STYLE_LABELS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>
         ))}
-      </select>
-      <label className="sr-only" htmlFor="font-family">
-        Font
-      </label>
-      <select
-        id="font-family"
+      </ToolbarSelect>
+      <ToolbarSelect
+        label="Font"
         value={state.fontFamily}
-        onChange={(event) => applyFontFamily(event.target.value)}
-        className="h-8 w-36 rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-line focus:border-primary"
+        onChange={applyFontFamily}
+        className="w-38"
         style={{ fontFamily: state.fontFamily || undefined }}
       >
         {FONT_OPTIONS.map((option) => (
@@ -137,7 +125,7 @@ function TextControls({ editor, history }: { editor: Editor; history: UndoHistor
             {option.label}
           </option>
         ))}
-      </select>
+      </ToolbarSelect>
       <Divider />
       <ToolbarButton icon={Bold} label="Bold (Ctrl+B)" isActive={state.isBold} onClick={() => editor.chain().focus().toggleBold().run()} />
       <ToolbarButton icon={Italic} label="Italic (Ctrl+I)" isActive={state.isItalic} onClick={() => editor.chain().focus().toggleItalic().run()} />

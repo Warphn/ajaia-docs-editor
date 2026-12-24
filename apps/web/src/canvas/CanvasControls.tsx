@@ -1,41 +1,36 @@
-import { Crosshair, FileCode, FileDown, Lock, LockOpen } from 'lucide-react';
+import { Crosshair, Lock, LockOpen, Minus, Plus } from 'lucide-react';
+import { Divider, ToolbarButton } from '../components/ToolbarButton';
+
+const ZOOM_STEP = 1.2;
 
 interface CanvasControlsProps {
+  zoom: number;
   isLocked: boolean;
   canEdit: boolean;
+  onZoom: (zoom: number) => void;
   onToggleLock: () => void;
   onResetPosition: () => void;
-  onPrint: () => void;
-  onExportMarkdown: () => void;
 }
 
-/** Floating page controls, bottom-right. */
-export function CanvasControls(props: CanvasControlsProps) {
-  const { isLocked, canEdit } = props;
-  const { onToggleLock, onResetPosition, onPrint, onExportMarkdown } = props;
-  const buttonClasses =
-    'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-ink-muted transition-colors hover:bg-canvas hover:text-ink';
-
+/** What part of the canvas is on screen, and where the page sits on it. Floats at the bottom right. */
+export function CanvasControls({ zoom, isLocked, canEdit, onZoom, onToggleLock, onResetPosition }: CanvasControlsProps) {
   return (
-    <div className="print-hidden absolute bottom-4 right-4 z-5 flex items-center gap-1 rounded-lg border border-line bg-sheet p-1 shadow-sm">
+    <div role="group" aria-label="View" className="floating-panel print-hidden absolute bottom-4 right-4 z-5 flex items-center p-1">
+      <ToolbarButton icon={Minus} label="Zoom out" onClick={() => onZoom(zoom / ZOOM_STEP)} />
+      <button
+        type="button"
+        title="Reset zoom"
+        onClick={() => onZoom(1)}
+        className="h-8 w-13 rounded-md text-sm tabular-nums text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <ToolbarButton icon={Plus} label="Zoom in" onClick={() => onZoom(zoom * ZOOM_STEP)} />
+      <Divider />
+      <ToolbarButton icon={Crosshair} label={canEdit ? 'Reset position' : 'Recenter'} onClick={onResetPosition} />
       {canEdit && (
-        <button type="button" onClick={onToggleLock} aria-pressed={isLocked} className={buttonClasses}>
-          {isLocked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
-          {isLocked ? 'Unlock page' : 'Lock page'}
-        </button>
+        <ToolbarButton icon={isLocked ? Lock : LockOpen} label={isLocked ? 'Unlock page' : 'Lock page'} isActive={isLocked} onClick={onToggleLock} />
       )}
-      <button type="button" onClick={onResetPosition} className={buttonClasses}>
-        <Crosshair size={15} aria-hidden="true" />
-        {canEdit ? 'Reset position' : 'Recenter'}
-      </button>
-      <button type="button" onClick={onPrint} className={buttonClasses} title="Print or save as PDF (A4, page only)">
-        <FileDown size={15} aria-hidden="true" />
-        Export PDF
-      </button>
-      <button type="button" onClick={onExportMarkdown} className={buttonClasses} title="Download as Markdown (.md)">
-        <FileCode size={15} aria-hidden="true" />
-        Markdown
-      </button>
     </div>
   );
 }

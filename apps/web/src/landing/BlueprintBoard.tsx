@@ -141,7 +141,7 @@ export function BlueprintBoard({ children }: { children: ReactNode }) {
         onPointerDown={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
       >
-        <DrawingToolButtons tools={tools} offers={(offeredTool) => offeredTool !== 'hand'} libraryOpensUp />
+        <DrawingToolButtons tools={tools} offers={(offeredTool) => offeredTool !== 'hand'} libraryOpens="up" />
         <Divider />
         <ToolbarButton icon={RotateCcw} label="Start over" onClick={restart} disabled={isUntouched} />
       </div>

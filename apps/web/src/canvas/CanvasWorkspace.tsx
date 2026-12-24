@@ -1,7 +1,9 @@
 import type { Editor } from '@tiptap/react';
+import { GripHorizontal, Lock } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { DrawingTools } from '../drawing/drawing-tools';
 import { useDrawingToolsState } from '../drawing/drawing-tools';
+import { DrawingPalette } from '../drawing/DrawingToolbar';
 import { DrawingTextEditor } from '../drawing/DrawingTextEditor';
 import { ElementView } from '../drawing/ElementView';
 import { centerOf, combinedBounds } from '../drawing/model/geometry';
@@ -18,7 +20,6 @@ import { findDropPlace, type DropIndicator } from '../editor/drawing/drop-place'
 import type { LiveSession } from '../live/live-session';
 import { useUndoHistory } from '../live/use-undo-history';
 import { CanvasControls } from './CanvasControls';
-import { CanvasZoomControls } from './CanvasZoomControls';
 import { movePage, PAGE_ORIGIN, PAGE_WIDTH, viewportCenteredOnPage } from './page-geometry';
 import { usePageLock } from './use-page-lock';
 import { usePagePosition } from './use-page-position';
@@ -37,8 +38,8 @@ export interface CanvasWorkspaceProps {
   page: ReactNode;
   /** Lets the editor pan the canvas so the text cursor stays visible while typing. */
   revealScreenRectRef: React.RefObject<((rect: { top: number; bottom: number }) => void) | null>;
-  onPrint: () => void;
-  onExportMarkdown: () => void;
+  /** Whether there is room for the drawing tools beside the page. */
+  hasPalette: boolean;
 }
 
 interface BlockDrag {
@@ -55,7 +56,7 @@ const isInsidePage = (target: EventTarget) => target instanceof Element && targe
  * moving layer: drawings live around the page, and become blocks of the document when dropped on it.
  */
 export function CanvasWorkspace(props: CanvasWorkspaceProps) {
-  const { session, canEdit, editor, tools, page, revealScreenRectRef } = props;
+  const { session, canEdit, editor, tools, page, revealScreenRectRef, hasPalette } = props;
   const { canvasStore: store, undoManager } = session;
   const transfer = useMemo(() => createDrawingTransfer(editor, store, undoManager), [editor, store, undoManager]);
   const history = useUndoHistory(undoManager);
@@ -411,11 +412,12 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
                 disabled={isLocked}
                 title={isLocked ? 'Page position is locked' : 'Drag to move the page on the canvas'}
                 className={
-                  'print-hidden mb-1 flex w-full items-center justify-center rounded-t-md py-1 text-xs text-ink-faint ' +
-                  (isLocked ? 'cursor-not-allowed' : 'cursor-grab hover:bg-sheet/70 hover:text-ink-muted active:cursor-grabbing')
+                  'print-hidden mb-1 flex h-6 w-full items-center justify-center gap-1.5 rounded-t-md text-xs text-ink-muted ' +
+                  (isLocked ? 'cursor-not-allowed' : 'cursor-grab hover:bg-sheet/70 hover:text-ink active:cursor-grabbing')
                 }
               >
-                {isLocked ? 'Page locked' : '⠿ Drag to move page'}
+                {isLocked ? <Lock size={12} aria-hidden="true" /> : <GripHorizontal size={16} aria-hidden="true" />}
+                <span className={isLocked ? undefined : 'sr-only'}>{isLocked ? 'Page locked' : 'Drag to move page'}</span>
               </button>
             )}
             <DrawingBlocksContext.Provider value={drawingBlocks}>{page}</DrawingBlocksContext.Provider>
@@ -443,18 +445,14 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
         {dropIndicator && <DropIndicatorView indicator={dropIndicator} workspace={workspaceRef.current} />}
       </div>
 
-      <CanvasZoomControls
-        zoom={zoom}
-        onZoom={viewport.zoomTo}
-        history={canEdit ? history : null}
-      />
+      {canEdit && hasPalette && <DrawingPalette tools={tools} />}
       <CanvasControls
+        zoom={zoom}
         isLocked={isLocked}
         canEdit={canEdit}
+        onZoom={viewport.zoomTo}
         onToggleLock={toggleLock}
         onResetPosition={resetPagePosition}
-        onPrint={props.onPrint}
-        onExportMarkdown={props.onExportMarkdown}
       />
     </div>
   );

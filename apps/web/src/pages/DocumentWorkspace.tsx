@@ -42,6 +42,8 @@ interface DocumentWorkspaceProps {
 
 /** The canvas needs room for drawings around the page; small screens keep the classic layout. */
 const CANVAS_MEDIA_QUERY = '(min-width: 768px)';
+/** Room for the drawing tools beside the page, without covering it. */
+const PALETTE_MEDIA_QUERY = '(min-width: 1024px)';
 
 /** An open document: header, toolbar, and the page on its canvas. */
 export function DocumentWorkspace({ document, session, state, ownUserId }: DocumentWorkspaceProps) {
@@ -49,6 +51,7 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
   const { canEdit } = state;
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const isCanvasLayout = useMediaQuery(CANVAS_MEDIA_QUERY);
+  const hasPalette = useMediaQuery(PALETTE_MEDIA_QUERY);
   const [drawingTools] = useState(createDrawingTools);
   const revealScreenRectRef = useRef<((rect: { top: number; bottom: number }) => void) | null>(null);
   const history = useUndoHistory(session.undoManager);
@@ -140,8 +143,7 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
         <PeopleHere people={state.people} maxShown={isCanvasLayout ? 3 : 1} />
         {/* Small screens keep the room for the title; viewers also get a notice above the page. */}
         {document.access !== 'owner' && isCanvasLayout && <AccessBadge access={document.access} />}
-        {/* The canvas layout has its own export buttons in the page controls. */}
-        {!isCanvasLayout && <ExportMenu onExportPdf={printPage} onExportMarkdown={exportMarkdown} />}
+        <ExportMenu onExportPdf={printPage} onExportMarkdown={exportMarkdown} />
         <Button variant={document.access === 'owner' ? 'primary' : 'secondary'} onClick={() => setIsShareDialogOpen(true)} aria-label="Share" className="shrink-0">
           <Share2 size={16} aria-hidden="true" />
           <span className="hidden sm:inline">Share</span>
@@ -149,7 +151,7 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
       </AppHeader>
 
       {canEdit && editor && (
-        <EditorToolbar editor={editor} history={history} drawingTools={isCanvasLayout ? drawingTools : null} />
+        <EditorToolbar editor={editor} history={history} drawingTools={isCanvasLayout ? drawingTools : null} hasPalette={hasPalette} />
       )}
 
       {state.isOffline && (
@@ -170,8 +172,7 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
               tools={drawingTools}
               page={pageSheet}
               revealScreenRectRef={revealScreenRectRef}
-              onPrint={printPage}
-              onExportMarkdown={exportMarkdown}
+              hasPalette={hasPalette}
             />
           )}
         </Suspense>

@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Divider, ToolbarButton } from '../components/ToolbarButton';
+import { ToolbarSelect } from '../components/ToolbarSelect';
 import { whenDrawingFontIsReady } from './drawing-font';
 import {
   DRAWING_TOOLS,
@@ -21,7 +22,7 @@ import {
   type DrawingTool,
   type DrawingTools,
 } from './drawing-tools';
-import { FigureLibrary } from './FigureLibrary';
+import { FigureLibrary, type LibraryDirection } from './FigureLibrary';
 import { FONTS } from './model/fonts';
 import { COLOR_LABELS, themeColor } from './model/palette';
 import { DRAWING_COLORS, DRAWING_FONTS, isShapeType, type DrawingFont, type DrawingStyle, type PaintColor } from './model/types';
@@ -47,15 +48,15 @@ const STROKE_WIDTHS = [
 ];
 
 /** Drawing tools, next to the text formatting. */
-export function DrawingToolButtons({ tools, offers = () => true, libraryOpensUp = false }: {
+export function DrawingToolButtons({ tools, offers = () => true, libraryOpens = 'down' }: {
   tools: DrawingTools;
   /** Surfaces that cannot use every tool leave some out. */
   offers?: (tool: BasicDrawingTool) => boolean;
-  libraryOpensUp?: boolean;
+  libraryOpens?: LibraryDirection;
 }) {
   const { tool: activeTool } = useDrawingToolsState(tools);
   return (
-    <div role="group" aria-label="Drawing tools" className="flex items-center gap-0.5">
+    <div role="group" aria-label="Drawing tools" className={`flex items-center gap-0.5 ${libraryOpens === 'right' ? 'flex-col' : ''}`}>
       {DRAWING_TOOLS.filter(offers).map((tool) => (
         <ToolbarButton
           key={tool}
@@ -65,7 +66,16 @@ export function DrawingToolButtons({ tools, offers = () => true, libraryOpensUp 
           onClick={() => tools.selectTool(tool)}
         />
       ))}
-      <FigureLibrary tools={tools} opensUp={libraryOpensUp} />
+      <FigureLibrary tools={tools} opens={libraryOpens} />
+    </div>
+  );
+}
+
+/** The same tools beside the page, on screens with room for it. */
+export function DrawingPalette({ tools }: { tools: DrawingTools }) {
+  return (
+    <div className="floating-panel print-hidden absolute left-4 top-1/2 z-5 -translate-y-1/2 p-1">
+      <DrawingToolButtons tools={tools} libraryOpens="right" />
     </div>
   );
 }
@@ -115,9 +125,6 @@ function ColorButton({ color, role, isActive, onClick }: {
   );
 }
 
-const SELECT_CLASSES =
-  'h-8 rounded-md border border-transparent bg-transparent px-1 text-sm hover:border-line focus:border-primary';
-
 /** Font and size of texts and labels. */
 function TextStyleControls({ tools, style }: { tools: DrawingTools; style: DrawingStyle }) {
   // A text resized with the mouse can have any size.
@@ -131,12 +138,11 @@ function TextStyleControls({ tools, style }: { tools: DrawingTools; style: Drawi
 
   return (
     <>
-      <select
-        aria-label="Drawing font"
-        title="Font"
+      <ToolbarSelect
+        label="Drawing font"
         value={style.font}
-        onChange={(event) => void applyFont(event.target.value as DrawingFont)}
-        className={`${SELECT_CLASSES} w-32`}
+        onChange={(font) => void applyFont(font as DrawingFont)}
+        className="w-32"
         style={{ fontFamily: FONTS[style.font].family }}
       >
         {DRAWING_FONTS.map((font) => (
@@ -144,20 +150,18 @@ function TextStyleControls({ tools, style }: { tools: DrawingTools; style: Drawi
             {FONTS[font].label}
           </option>
         ))}
-      </select>
-      <select
-        aria-label="Drawing font size"
-        title="Font size"
+      </ToolbarSelect>
+      <ToolbarSelect
+        label="Drawing font size"
         value={style.fontSize}
-        onChange={(event) => tools.applyStyle({ fontSize: Number(event.target.value) })}
-        className={SELECT_CLASSES}
+        onChange={(fontSize) => tools.applyStyle({ fontSize: Number(fontSize) })}
       >
         {sizes.map((size) => (
           <option key={size} value={size}>
             {Math.round(size)}
           </option>
         ))}
-      </select>
+      </ToolbarSelect>
       <Divider />
     </>
   );

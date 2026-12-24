@@ -4,7 +4,7 @@
  * from Google Fonts (index.html). The empty value means the document default (IBM Plex Sans).
  */
 export const FONT_OPTIONS = [
-  { label: 'Default (IBM Plex Sans)', value: '' },
+  { label: 'IBM Plex Sans', value: '' },
   { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
   { label: 'Times New Roman', value: "'Times New Roman', Times, serif" },
   { label: 'Georgia', value: 'Georgia, serif' },
