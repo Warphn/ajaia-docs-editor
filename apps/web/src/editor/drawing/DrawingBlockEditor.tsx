@@ -46,6 +46,7 @@ export function DrawingBlockEditor({ editor, drawingId, elements, blocks }: Draw
     tools: blocks.tools,
     canEdit: true,
     elements,
+    placedElementId: blocks.placedElementId,
     getElements: () => findDrawing(editor.state.doc, drawingId)?.elements ?? [],
     commit: (nextElements) => commitDrawing(editor, drawingId, nextElements),
     undo: () => editor.commands.undo(),

@@ -64,7 +64,9 @@ export interface DrawingSurfaceOptions {
   /** Escape was pressed with nothing left to cancel. */
   onExit?: () => void;
   /** Gives the surface's owner the chance to put a new element somewhere else (canvas → document). */
-  placeNewElement?: (element: DrawingElement) => boolean;
+  placeNewElement?: (element: DrawingElement, shouldSelect: boolean) => boolean;
+  /** An element the surface's owner has just put here, to be selected as if it had been drawn here. */
+  placedElementId?: string | null;
   /** Returns whether the owner would take the elements if they were released here. */
   onMoveOver?: (point: ScreenPoint) => boolean;
   /** Called when moved elements are released. Returning true means the owner took them. */
@@ -147,7 +149,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
   const surfaceId = useId();
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const { tools, elements } = options;
+  const { tools, elements, placedElementId = null } = options;
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(NO_IDS);
   const [interaction, setInteraction] = useState<Interaction>(IDLE);
@@ -169,6 +171,12 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     (selection: readonly DrawingElement[]) => setSelectedIds(new Set(selection.map(({ id }) => id))),
     [],
   );
+
+  useEffect(() => {
+    if (placedElementId !== null) {
+      setSelectedIds(new Set([placedElementId]));
+    }
+  }, [placedElementId]);
 
   // The toolbar shows the style of the selection, and only one surface has a selection at a time.
   const firstSelected = selectedElements[0];
@@ -242,7 +250,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
   /** Adds a finished element, here or wherever the surface's owner decides. */
   function addElement(element: DrawingElement, shouldSelect: boolean) {
     const { getElements, commit, placeNewElement } = optionsRef.current;
-    if (placeNewElement?.(element)) {
+    if (placeNewElement?.(element, shouldSelect)) {
       return;
     }
     commit([...getElements(), element]);

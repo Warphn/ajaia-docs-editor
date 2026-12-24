@@ -72,6 +72,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
   const { pagePosition, previewPagePosition, savePagePosition } = usePagePosition(session.pageDetails, keepPageInPlace);
   const { isLocked, toggleLock } = usePageLock(session.documentId);
   const [editingDrawingId, setEditingDrawingId] = useState<string | null>(null);
+  const [placedElementId, setPlacedElementId] = useState<string | null>(null);
   const [blockDrag, setBlockDrag] = useState<BlockDrag | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
@@ -113,7 +114,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
   }
 
   /** A shape drawn over the page belongs to the document: to the drawing being edited, if there is one. */
-  function placeNewElement(element: DrawingElement): boolean {
+  function placeNewElement(element: DrawingElement, shouldSelect: boolean): boolean {
     const center = toClientPoint(centerOf(element));
     if (!isOverPage(center.clientX, center.clientY)) {
       return false;
@@ -127,6 +128,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
         : drop.place;
     transfer.addToDocument(toDrawingCoordinates([element], editedFrame ?? drop.frame), place);
     setEditingDrawingId(place.drawingId);
+    setPlacedElementId(shouldSelect ? element.id : null);
     // An editor that just opened takes the focus by itself; one that was open lost it when the press started.
     pageRef.current?.querySelector<HTMLElement>('[data-drawing-editing]')?.focus({ preventScroll: true });
     return true;
@@ -225,6 +227,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     (drawingId: string | null) => {
       tools.selectTool('select');
       setEditingDrawingId(drawingId);
+      setPlacedElementId(null);
     },
     [tools],
   );
@@ -234,11 +237,12 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
       tools,
       zoom,
       editingDrawingId,
+      placedElementId,
       draggedDrawingId,
       editDrawing,
       startBlockDrag: (...dragArguments) => startBlockDragRef.current(...dragArguments),
     }),
-    [tools, zoom, editingDrawingId, draggedDrawingId, editDrawing],
+    [tools, zoom, editingDrawingId, placedElementId, draggedDrawingId, editDrawing],
   );
 
   const centerOnPage = useCallback(
