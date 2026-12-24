@@ -20,7 +20,7 @@ export const WELCOME_DOCUMENT_HTML = [
   '<h2>Try it in two minutes</h2>',
   '<ol>',
   '<li><p>Edit this page. It saves by itself; the status is next to the title.</p></li>',
-  '<li><p>Pick a tool at the top, or a figure from the library, and sketch in the space around the page.</p></li>',
+  '<li><p>Pick a drawing tool, or a figure from the library, and sketch in the space around the page.</p></li>',
   '<li><p>Drag the sketch onto the page. Double-click it there to keep editing.</p></li>',
   '<li><p>Open <strong>Share</strong> to see who has access: Bob can edit this document.</p></li>',
   '<li><p>Export the result to PDF or Markdown.</p></li>',
