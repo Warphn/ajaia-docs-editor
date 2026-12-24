@@ -10,11 +10,13 @@
 
 ![Two people editing the same document side by side, each seeing the other's cursor, text and drawing as they happen](docs/screenshots/live-editing.gif)
 
+![Building an architecture diagram from the figure library: figures snap to each other with alignment guides, are connected with arrows and dragged into the document](docs/screenshots/figure-library.gif)
+
 ## What it does
 
 - **Live editing.** Everyone with the document open sees text, title and drawings change as they happen, with each person's cursor and name. Work done offline is merged when the connection returns.
-- **Rich text on real A4 pages.** Page-break guides show where the PDF will break, because the editor and the PDF use the same layout.
-- **A canvas around the page.** Sketch with Dofa's own hand-drawn tools and drag a drawing into the document, where it stays editable.
+- **Rich text on real A4 pages.** The document is a stack of sheets, and each one is exactly a page of the PDF.
+- **A canvas around the page.** Sketch with Dofa's own hand-drawn tools and drag a drawing into the document, where it stays editable. Shapes snap to each other with alignment guides, and a library has figures for software diagrams: databases, queues, services and more.
 - **Diagrams as text.** Mermaid blocks with live preview.
 - **Import and export.** `.docx`, `.md` and `.txt` in; PDF and Markdown out.
 - **Sharing and teams.** Viewer and editor roles per document, plus team workspaces where every member can edit.
@@ -45,7 +47,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 508 tests, API and web
+npm test         # 575 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try live editing, sign in as two people in different browsers and open a document shared between them, such as **Welcome to Dofa** (Alice and Bob).
@@ -75,7 +77,7 @@ Migrations and demo data are applied on startup. On a public demo, set `DEMO_RES
 - **One server.** Live editing keeps open documents in the memory of a single instance. Running several would need Redis between them ([decision 25](docs/decisions.md#25-live-editing-with-yjs-on-the-same-server)).
 - No sign-up, comments or version history. Teams have no roles or member removal.
 - When two people change the same shape, or the same drawing inside the page, at the same moment, the last change wins. Phones show drawings read-only.
-- The canvas has no shape library, grouping, rotation or image pasting.
+- The canvas has no grouping, rotation or image pasting, and the figure library is fixed.
 
 ## Documentation
 

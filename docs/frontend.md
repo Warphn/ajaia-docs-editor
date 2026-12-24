@@ -12,6 +12,7 @@ apps/web/src
   live/         live document: connection, canvas store, title, undo, presence
   editor/       TipTap extensions, toolbar
     drawing/    drawing block in the document and moves to and from the canvas
+    pagination/ A4 sheets: measuring the text and placing page breaks
     mermaid/    diagram block
   canvas/       infinite canvas around the page: viewport, page position, controls
   drawing/      drawing engine shared by the canvas and the document
@@ -76,14 +77,17 @@ On screens ≥ 768 px the editor is an infinite canvas with the document page on
 
 ### Drawing engine ([`drawing/`](../apps/web/src/drawing))
 
-- **Elements:** rectangle, diamond, ellipse, arrow, line, freehand stroke, text and image (images only come from converted scenes) ([`types.ts`](../apps/web/src/drawing/model/types.ts)). Arrow ends dropped on a shape stay attached to it.
+- **Elements:** rectangle, diamond, ellipse, the library's figures, arrow, line, freehand stroke, text and image (images only come from converted scenes) ([`types.ts`](../apps/web/src/drawing/model/types.ts)). Arrow ends dropped on a shape stay attached to it.
 - **One renderer:** SVG, for the canvas, the document and the exports. [roughjs](https://roughjs.com) and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) produce the hand-drawn paths; each element keeps a seed, so it wobbles the same way on every render. Text uses Excalifont (OFL-1.1, self-hosted).
 - **One behavior:** [`use-drawing-surface.ts`](../apps/web/src/drawing/use-drawing-surface.ts) turns pointer and keyboard input into changes, both on the canvas and inside a drawing in the document, so tools work the same in both.
 - **History:** one gesture is one undo step, in the history shared with the text.
+- **Alignment guides** ([`align.ts`](../apps/web/src/drawing/model/align.ts)): while a shape is moved, resized, drawn or dragged from the library, its sides and middle snap to those of the other shapes on screen, within 6 screen pixels, and a line shows what it is aligned with. Holding `Ctrl/Cmd` turns this off. Arrows, lines and freehand strokes are not aligned to: their boxes mean nothing to the eye.
+- **Figure library** ([`figures.ts`](../apps/web/src/drawing/model/figures.ts)): 16 figures for software diagrams, each one a single shape with a label ([decision 27](./decisions.md#27-library-figures-are-shapes-not-groups)). Click one and then the canvas, or drag it to the canvas or the page.
+- **Fonts** ([`fonts.ts`](../apps/web/src/drawing/model/fonts.ts)): labels and texts use the handwriting or any font of the document text, stored by name. A font is loaded before it is applied, because the size of a text is stored with it.
 
 ### Tools and shortcuts
 
-The tools are always in the top toolbar. While a drawing tool is active or a shape is selected, line color, background, width and dashes take the place of the text formatting.
+The tools are always in the top toolbar. While a drawing tool is active or a shape is selected, font, font size, line color, background, width and dashes take the place of the text formatting.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
@@ -123,11 +127,19 @@ Yjs skips the parts of an undo that someone else has changed since. For text tha
 
 - Scenes saved by the previous canvas are [converted](../apps/web/src/drawing/legacy/convert-legacy-scene.ts) when the document is opened by someone who can edit it, and stored in the new format. Two browsers converting at once give the same result. Colors become solid, so see-through shapes are placed behind what they covered; cropped and flipped pictures are wrapped in an SVG that shows them as before. Pictures of drawings included earlier stay pictures.
 - **Export PDF:** `window.print()` with a print stylesheet that hides the app chrome and the canvas around the page; the document title becomes the PDF file name.
-- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. In the canvas layout it is a button next to **Export PDF**; on small screens both formats sit behind one **Export** menu ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
+- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. The handwriting travels inside them; other fonts are named, and replaced by a similar one where they are missing. In the canvas layout it is a button next to **Export PDF**; on small screens both formats sit behind one **Export** menu ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
 
 ## Pages: what you see is what you export
 
-The sheet is **A4 (210 mm) with 25 mm margins** on screen and in print ([`page-format.ts`](../apps/web/src/editor/page-format.ts)), so lines wrap at the same place. A `ResizeObserver` counts how many 247 mm content areas the text fills and draws dashed **page-break guides** where the PDF will start a new page ([`PageBreakGuides.tsx`](../apps/web/src/editor/PageBreakGuides.tsx)); the sheet grows a whole page at a time. In print, `@page { size: A4; margin: 0 }` removes the browser's header/footer (date, URL, page count) and the sheet's padding is repeated on every page with `box-decoration-break: clone`. Verified by generating PDFs with headless Chrome: the first line after each guide is the first line of the next PDF page. Caveat: an image that does not fit at the bottom of a page moves to the next one, shifting later breaks slightly.
+The document is shown as separate **A4 sheets with 25 mm margins**, the same as the printed page ([`page-format.ts`](../apps/web/src/editor/page-format.ts)), so lines wrap at the same place and each sheet holds what its printed page will. It is still one editor and one flow of text ([decision 26](./decisions.md#26-separate-a4-sheets-in-the-editor)).
+
+After each change, in the same frame:
+
+1. [`measure-blocks.ts`](../apps/web/src/editor/pagination/measure-blocks.ts) measures the blocks as if there were no page breaks. Lines are looked for only in texts that cross the end of a page.
+2. [`page-flow.ts`](../apps/web/src/editor/pagination/page-flow.ts), a plain function, decides what starts each page.
+3. [`pagination-extension.ts`](../apps/web/src/editor/pagination/pagination-extension.ts) shows it with decorations that push that content down, past the margins and the space between sheets.
+
+In print, the decorations become forced page breaks. `@page { size: A4; margin: 0 }` removes the browser's header/footer (date, URL, page count) and the sheet's padding is repeated on every page with `box-decoration-break: clone`. Small screens have no sheets, and the browser decides where the printed pages break.
 
 ## Fonts
 
@@ -139,4 +151,4 @@ A custom TipTap node ([`mermaid-diagram-extension.ts`](../apps/web/src/editor/me
 
 ## Bundle
 
-The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 34 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 342 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.
+The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 40 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 348 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.

@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-508 tests (150 API, 358 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+575 tests (150 API, 425 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -37,10 +37,15 @@ Test where the risk is: access control, data integrity and simultaneous edits. U
 | Unit (web) | [`drawing-clipboard.test.ts`](../apps/web/src/drawing/drawing-clipboard.test.ts) | Where copies land on the same surface and on another one |
 | Unit (web) | [`geometry.test.ts`](../apps/web/src/drawing/model/geometry.test.ts) | Hit testing per element type and rotation, bounds, area selection |
 | Unit (web) | [`transform.test.ts`](../apps/web/src/drawing/model/transform.test.ts) | Resizing (proportions, no flipping, minimum for labels), normalizing a drawing to its origin, text wrapping |
+| Unit (web) | [`align.test.ts`](../apps/web/src/drawing/model/align.test.ts) | Snapping to the closest side or middle, only the sides a resize moves, one guide per position, what is left out |
+| Unit (web) | [`text-layout.test.ts`](../apps/web/src/drawing/model/text-layout.test.ts) | Labels stay inside each figure; first line on the baseline of its font |
+| Unit (web) | [`use-drawing-surface.test.tsx`](../apps/web/src/drawing/use-drawing-surface.test.tsx) | A shape drawn over the page starts selected in its new drawing |
+| Component (web) | [`FigureLibrary.test.tsx`](../apps/web/src/drawing/FigureLibrary.test.tsx) | Every figure offered once, picked with a click or handed to the canvas by dragging, closed with Esc |
+| Unit (web) | [`page-flow.test.ts`](../apps/web/src/editor/pagination/page-flow.test.ts) | What starts each page: blocks move whole, texts and lists split, headings stay with what follows, content taller than a page |
 | Unit (web) | [`move.test.ts`](../apps/web/src/drawing/model/move.test.ts) | Attached lines follow moved shapes; a line dragged alone detaches |
 | Unit (web) | [`arrow-binding.test.ts`](../apps/web/src/drawing/model/arrow-binding.test.ts) | Where arrows attach on each shape, and release when the shape is gone |
 | Unit (web) | [`constrain.test.ts`](../apps/web/src/drawing/model/constrain.test.ts) | Shift constraints: squares and snapped angles |
-| Unit (web) | [`shape-paths.test.ts`](../apps/web/src/drawing/model/shape-paths.test.ts) | Stable hand-drawn paths with finite coordinates, element creation, reading the drawing stored in a block (malformed data dropped) |
+| Unit (web) | [`shape-paths.test.ts`](../apps/web/src/drawing/model/shape-paths.test.ts) | Stable hand-drawn paths with finite coordinates, figures inside their box, element creation, changes of font and size, reading the drawing stored in a block (malformed data dropped) |
 | Unit (web) | [`export-svg.test.ts`](../apps/web/src/drawing/export-svg.test.ts) | Valid SVG with light colors, typed text escaped, padding |
 | Unit (web) | [`convert-legacy-scene.test.ts`](../apps/web/src/drawing/legacy/convert-legacy-scene.test.ts) | Scenes from the previous canvas: every element type, text in shapes, bound arrows, images, malformed data and API limits |
 | Unit (web) | [`page-geometry.test.ts`](../apps/web/src/canvas/page-geometry.test.ts) | Canvas/screen coordinates, zoom around the pointer and its limits, page drag and recentering, grid background |
@@ -67,6 +72,15 @@ TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/dofa npm test -w apps
 A headless-Chrome walkthrough (Playwright driving the built app) covered: one-click demo login, creating a document, formatting via keyboard shortcuts, autosave reaching "Saved", sharing as viewer, reload preserving `<strong>` and lists, the recipient seeing it under "Shared with me" and getting a read-only editor, and mobile layout at 390 px. A second scripted run covered diagrams: insert, edit via the dialog, invalid syntax showing the parser error, save, reload (stored as Mermaid source), and importing a `.md` with a mermaid fence. It caught a real bug in the first run: on mobile the header squeezed the title field to zero width (fixed by a compact header).
 
 Earlier runs also covered the previous canvas; they no longer describe the app and were removed.
+
+A run for the drawing guides, the figure library and the sheets used the production build:
+
+- **Screen against paper:** 24 random documents (174 pages) were exported to PDF. Every page had the same text as its sheet, nothing fell in the margins and no heading was left alone at the end of a page.
+- **Drawing:** guides while moving, resizing, drawing and dragging from the library, on the canvas and inside a drawing in the page; font and size changes seen by a second person, each one undo step.
+- **Typing around page breaks:** arrow keys, deleting and undo across a break, two people at once, and other zoom levels.
+- **Speed:** aligning among 512 shapes and typing at the top of a 48-page document stay at 60 frames per second in headless Chrome (p95 frame 16.8 ms).
+
+It also found that a shape drawn over the page did not start selected, so `Enter` could not write in it.
 
 A run for live editing used the production build with Alice, Bob and Carol in separate browsers, each behind a small proxy that could cut their connection:
 

@@ -80,6 +80,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Page lock** is a per-browser preference, not document data, so one person locking the page never blocks a collaborator.
 
 ### 15. A4 pages with guides instead of true pagination
+- **Status:** the guides were replaced by separate sheets in [decision 26](#26-separate-a4-sheets-in-the-editor). The page format and the way to print are still these.
 - **Context:** the product owner could not tell where the PDF would break pages on an infinite page, and the browser added its own header/footer to the PDF.
 - **Decision:** make the on-screen sheet exactly the printed page (A4, 25 mm margins, same fonts) and draw page-break guides at every 247 mm of content; print with `@page { margin: 0 }` (no browser header/footer) and cloned padding on each page.
 - **Alternatives:** true paginated editing (separate page boxes, content reflow — Google Docs-level layout engine); generating PDFs with a library (pdfmake/jsPDF) or server-side headless Chrome.
@@ -147,7 +148,7 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Drawings move, they are never copied:** each element lives either on the canvas or in the document. In the document a drawing is a TipTap block that keeps its shapes as JSON and is edited in place; dragging it out returns it to the canvas.
 - **Undo, saving and concurrent edits:** the first version kept two histories and two saves, ordered so a drawing was never missing from both, and refused outdated saves. [Decision 25](#25-live-editing-with-yjs-on-the-same-server) replaced all of it with one shared document.
 - **Compatibility:** scenes saved in the old format are converted when opened and stored in the new one on the first edit. Pictures of drawings included earlier stay pictures.
-- **Tradeoffs:** the drawing engine is now ours to maintain. SVG would be slower than a canvas with thousands of elements. Lost on purpose: the shape library, pasting new images onto the canvas, rotation (kept and shown on old elements, not editable), grouping and the library's Mermaid conversion. Phones show drawings read-only.
+- **Tradeoffs:** the drawing engine is now ours to maintain. SVG would be slower than a canvas with thousands of elements. Lost on purpose: installing shape libraries (Dofa has [its own figures](#27-library-figures-are-shapes-not-groups) since), pasting new images onto the canvas, rotation (kept and shown on old elements, not editable), grouping and the library's Mermaid conversion. Phones show drawings read-only.
 - **Measured** (production build, gzip): the canvas costs about 34 kB instead of 371 kB, and opening a document downloads 286 kB of JS/CSS instead of 620 kB (plus a 25 kB font when there is drawn text).
 
 ### 25. Live editing with Yjs, on the same server
@@ -159,3 +160,16 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Security:** live changes reach other browsers directly, so the server checks each one before passing it on ([backend](./backend.md#live-editing)).
 - **Tradeoffs:** 56 kB more to download. "Saved" means the server has the change; a crash can lose up to 10 s of it, unless someone still has the document open, whose browser sends it again. The Yjs history grows with editing, even when text is deleted. For the same shape, or the same drawing in the page, the last change wins.
 - **Removed:** the save endpoints for text and canvas, version checks, save ordering between the two, and the "reload" banners.
+
+### 26. Separate A4 sheets in the editor
+- **Context:** page breaks were a thin dashed line across the text, easy to miss, and text ran straight through it.
+- **Decision:** show the document as separate sheets. The text is still one flow in one editor: whatever starts a page is pushed down to it with a ProseMirror decoration, a margin before a block or a spacer inside a long paragraph. Breaks are measured in the browser after each change and are never part of the document, so they do not reach other people, the history or the stored HTML. In print the same decorations become forced page breaks.
+- **Rules:** text, lists and quotes split between lines; drawings, diagrams, pictures and code blocks move whole, unless they are taller than a page; a heading never stays alone at the end of a page.
+- **Alternatives:** a more visible line (text would still cross it); one editor per page (selection, undo and live editing would have to work across editors); TipTap's paid pagination extension.
+- **Tradeoffs:** each change lays the document out twice, once without breaks to measure it. In a 48-page document, typing on the first page stays at 60 frames per second. Something taller than a page crosses the space between sheets. Drawings on the canvas next to the second page onwards are now beside a different part of the text, because pages take more room.
+
+### 27. Library figures are shapes, not groups
+- **Context:** the product owner asked for a library like Excalidraw's, with simple figures for software diagrams.
+- **Decision:** 16 figures (database, queue, service, person, cloud…) that are shape types like the rectangle: one element with a label, colors, resizing and attached arrows. Each one is a function from width and height to SVG paths ([`figures.ts`](../apps/web/src/drawing/model/figures.ts)).
+- **Alternatives:** figures made of several shapes, as in Excalidraw (they need grouping, or fall apart when dragged); vendor icons such as AWS's (trademark rules, and pictures that ignore the theme and the hand-drawn style); importing `.excalidrawlib` files (needs grouping first).
+- **Tradeoffs:** adding a figure is a code change, and people cannot save their own. The API lists the accepted types, so both apps change together; a shared example file is tested by both.
