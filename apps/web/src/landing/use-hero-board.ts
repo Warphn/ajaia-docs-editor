@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import type { DrawingElement } from '../drawing/model/types';
-import { arrangeBoard, dropOnBoard, dropOnPage, type HeroBoard } from './hero-board';
+import { changeBoard, createHeroBoard, dropOnBoard, dropOnPage, type HeroBoard } from './hero-board';
 import { HERO_SKETCH } from './hero-sketch';
 
-const STARTING_BOARD: HeroBoard = { elements: HERO_SKETCH, pageIds: new Set() };
+const STARTING_BOARD = createHeroBoard(HERO_SKETCH);
 
 /** The board of the landing page: kept in memory, with its own undo. Nothing is sent anywhere. */
 export function useHeroBoard() {
@@ -31,7 +31,7 @@ export function useHeroBoard() {
     }
     return {
       getElements: () => boardRef.current.elements,
-      commit: (elements: readonly DrawingElement[]) => change(arrangeBoard(elements, boardRef.current.pageIds)),
+      commit: (elements: readonly DrawingElement[]) => change(changeBoard(boardRef.current, elements)),
       drop: (movedElements: readonly DrawingElement[], isOverPage: boolean) =>
         change((isOverPage ? dropOnPage : dropOnBoard)(boardRef.current, movedElements)),
       undo: () => travel(pastRef.current, futureRef.current),
