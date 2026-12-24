@@ -1,6 +1,7 @@
 import type {
   DocumentDetail,
   DocumentList,
+  DocumentPreview,
   DocumentSummary,
   DocumentTemplate,
   Share,
@@ -64,6 +65,8 @@ export const api = {
   createDocument: (input: { title?: string; templateId?: string; teamId?: string } = {}) =>
     request<DocumentDetail>('POST', '/api/documents', input),
   getDocument: (documentId: string) => request<DocumentDetail>('GET', `/api/documents/${documentId}`),
+  getDocumentPreview: (documentId: string) =>
+    request<DocumentPreview>('GET', `/api/documents/${documentId}/preview`),
   deleteDocument: (documentId: string) => request<void>('DELETE', `/api/documents/${documentId}`),
   importDocument: ({ file, teamId }: { file: File; teamId?: string | undefined }) => {
     const formData = new FormData();

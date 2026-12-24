@@ -1,30 +1,30 @@
-import { Upload } from 'lucide-react';
-import { useRef } from 'react';
-import { Button } from './Button';
+import { useRef, type ReactNode } from 'react';
 
-export const SUPPORTED_IMPORT_EXTENSIONS = ['.txt', '.md', '.docx'];
-export const MAX_IMPORT_FILE_MEGABYTES = 5;
+const SUPPORTED_IMPORT_EXTENSIONS = ['.txt', '.md', '.docx'];
+const MAX_IMPORT_FILE_MEGABYTES = 5;
 
 interface ImportFileButtonProps {
   onFileSelected: (file: File) => void;
   disabled?: boolean;
+  className?: string;
+  children: ReactNode;
 }
 
 /** Opens the file picker restricted to the formats the API can convert. */
-export function ImportFileButton({ onFileSelected, disabled }: ImportFileButtonProps) {
+export function ImportFileButton({ onFileSelected, disabled, className, children }: ImportFileButtonProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
-      <Button
-        variant="secondary"
+      <button
+        type="button"
         disabled={disabled}
         onClick={() => fileInputRef.current?.click()}
-        title={`Supports ${SUPPORTED_IMPORT_EXTENSIONS.join(', ')} up to ${MAX_IMPORT_FILE_MEGABYTES} MB`}
+        title={`${SUPPORTED_IMPORT_EXTENSIONS.join(', ')} up to ${MAX_IMPORT_FILE_MEGABYTES} MB`}
+        className={className}
       >
-        <Upload size={16} aria-hidden="true" />
-        Import file
-      </Button>
+        {children}
+      </button>
       <input
         ref={fileInputRef}
         type="file"

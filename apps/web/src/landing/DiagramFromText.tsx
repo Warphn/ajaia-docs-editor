@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { DiagramPreview } from '../editor/mermaid/DiagramPreview';
 import { useMermaidSvg } from '../editor/mermaid/use-mermaid-svg';
+import { useIsClose } from '../hooks/use-is-close';
 
 const STARTING_SOURCE = [
   'flowchart LR',
@@ -10,24 +11,13 @@ const STARTING_SOURCE = [
   '  worker -- retry --> queue',
 ].join('\n');
 
-/** The diagram library is heavy, so it is only loaded when this part of the page gets close. */
-function useIsClose() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [isClose, setIsClose] = useState(false);
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setIsClose(true), { rootMargin: '400px' });
-    observer.observe(ref.current!);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, isClose };
-}
-
 function LiveDiagram({ source }: { source: string }) {
   return <DiagramPreview {...useMermaidSvg(source, 250)} />;
 }
 
 export function DiagramFromText() {
   const [source, setSource] = useState(STARTING_SOURCE);
+  // The diagram library is heavy, so it is only loaded when this part of the page gets close.
   const { ref, isClose } = useIsClose();
   return (
     <div ref={ref} className="overflow-hidden rounded-lg border border-line">

@@ -1,3 +1,5 @@
+import type { DrawingElement } from '../drawing/model/types';
+
 /** Mirrors the API response shapes documented in Swagger (/api/docs). */
 
 export interface User {
@@ -31,6 +33,14 @@ export interface DocumentDetail extends DocumentSummary {
   createdAt: string;
 }
 
+/** Enough of a document to draw a small picture of it. */
+export interface DocumentPreview {
+  /** Start of the text. */
+  contentHtml: string;
+  /** Drawings around the first page, positioned from its top-left corner. */
+  canvasElements: DrawingElement[];
+}
+
 export interface DocumentList {
   owned: DocumentSummary[];
   sharedWithMe: DocumentSummary[];
@@ -47,4 +57,5 @@ export interface DocumentTemplate {
   name: string;
   description: string;
   audience: string;
+  contentHtml: string;
 }

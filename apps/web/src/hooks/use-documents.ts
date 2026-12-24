@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import type { ShareRole } from '../api/types';
+import type { DocumentSummary, ShareRole } from '../api/types';
 
 export const documentKeys = {
   list: ['documents'] as const,
   detail: (documentId: string) => ['documents', documentId] as const,
+  // Outside of 'documents': refreshing the lists must not ask again for every preview.
+  preview: ({ id, updatedAt }: DocumentSummary) => ['document-previews', id, updatedAt] as const,
   shares: (documentId: string) => ['documents', documentId, 'shares'] as const,
 };
 
@@ -12,11 +14,10 @@ export function useDocumentList() {
   return useQuery({ queryKey: documentKeys.list, queryFn: api.listDocuments });
 }
 
-export function useTemplates({ enabled }: { enabled: boolean }) {
+export function useTemplates() {
   return useQuery({
     queryKey: ['templates'],
     queryFn: api.listTemplates,
-    enabled,
     // Templates ship with the code; they never change while the app is open.
     staleTime: Infinity,
   });
@@ -27,6 +28,17 @@ export function useDocument(documentId: string) {
     queryKey: documentKeys.detail(documentId),
     queryFn: () => api.getDocument(documentId),
     // Only owner and access are used: title and content come from the live document.
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function useDocumentPreview(document: DocumentSummary, { enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: documentKeys.preview(document),
+    queryFn: () => api.getDocumentPreview(document.id),
+    enabled,
+    // A change to the document comes with a new date, which is part of the key.
     staleTime: Infinity,
     retry: false,
   });

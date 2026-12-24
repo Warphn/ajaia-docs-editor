@@ -20,7 +20,7 @@ export function FlowingSheets() {
   return (
     <div>
       <div className="flowing-sheets" style={{ aspectRatio: `${VIEW_BOX.width} / ${VIEW_BOX.height}` }}>
-        <div className="flowing-sheets-world" style={{ width: VIEW_BOX.width, height: VIEW_BOX.height, '--natural-width': VIEW_BOX.width } as React.CSSProperties} aria-hidden="true">
+        <div className="flowing-sheets-world scaled-to-fit" style={{ width: VIEW_BOX.width, height: VIEW_BOX.height, '--natural-width': VIEW_BOX.width } as React.CSSProperties} aria-hidden="true">
           {[0, 1].map((pageIndex) => (
             <div key={pageIndex} className="flowing-sheet" style={{ left: pageLeft(pageIndex), width: PAGE_WIDTH_PX, height: PAGE_HEIGHT_PX }} />
           ))}
