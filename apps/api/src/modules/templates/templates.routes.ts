@@ -9,6 +9,7 @@ const templateSummarySchema = z.object({
   name: z.string(),
   description: z.string(),
   audience: z.string().describe('Who the document is written for'),
+  contentHtml: z.string().describe('Content a new document starts with'),
 });
 
 export const templatesRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -25,7 +26,7 @@ export const templatesRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async () => ({
-      templates: DOCUMENT_TEMPLATES.map(({ id, name, description, audience }) => ({ id, name, description, audience })),
+      templates: DOCUMENT_TEMPLATES.map(({ defaultTitle: _defaultTitle, ...template }) => template),
     }),
   );
 };

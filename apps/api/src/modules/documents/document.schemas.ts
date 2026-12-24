@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { drawingElementsSchema } from '../canvas/drawing.schemas.js';
 import { publicUserSchema } from '../users/user.schemas.js';
 
 export const MAX_TITLE_LENGTH = 200;
@@ -28,6 +29,11 @@ export const documentDetailSchema = documentSummarySchema.extend({
   createdAt: z.string().describe('ISO 8601 timestamp'),
 });
 
+export const documentPreviewSchema = z.object({
+  contentHtml: z.string().describe('Sanitized HTML of the start of the document'),
+  canvasElements: drawingElementsSchema.describe('Drawings near the first page, positioned from its top-left corner'),
+});
+
 export const documentListSchema = z.object({
   owned: z.array(documentSummarySchema).describe('Documents owned by the signed-in user'),
   sharedWithMe: z.array(documentSummarySchema).describe('Documents other users shared with the signed-in user'),
@@ -41,4 +47,5 @@ export const createDocumentBodySchema = z.object({
 
 export type DocumentSummary = z.infer<typeof documentSummarySchema>;
 export type DocumentDetail = z.infer<typeof documentDetailSchema>;
+export type DocumentPreview = z.infer<typeof documentPreviewSchema>;
 export type DocumentList = z.infer<typeof documentListSchema>;

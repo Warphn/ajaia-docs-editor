@@ -8,10 +8,12 @@ import { loadMemberTeam } from '../teams/team-membership.js';
 import { findTemplate } from '../templates/template-catalog.js';
 import type { PublicUser } from '../users/user.schemas.js';
 import { loadAccessibleDocument } from './document-access.js';
+import { canvasNearPage, startOfDocument } from './document-preview.js';
 import {
   DEFAULT_DOCUMENT_TITLE,
   type DocumentDetail,
   type DocumentList,
+  type DocumentPreview,
   type DocumentSummary,
 } from './document.schemas.js';
 
@@ -111,6 +113,19 @@ export function createDocumentsService(db: Database, { closeDocument, liveTitleO
     return toDetail(document, owner, access);
   }
 
+  /** Enough to draw a small picture of the document, without its full text and canvas. */
+  async function getPreview(userId: string, documentId: string): Promise<DocumentPreview> {
+    const { document } = await loadAccessibleDocument(db, userId, documentId);
+    const [canvas] = await db
+      .select({ scene: documents.canvasScene })
+      .from(documents)
+      .where(eq(documents.id, documentId));
+    return {
+      contentHtml: startOfDocument(document.contentHtml),
+      canvasElements: canvasNearPage(canvas?.scene ?? null),
+    };
+  }
+
   async function deleteDocument(userId: string, documentId: string): Promise<void> {
     const { access } = await loadAccessibleDocument(db, userId, documentId);
     if (!canDelete(access)) {
@@ -120,7 +135,7 @@ export function createDocumentsService(db: Database, { closeDocument, liveTitleO
     closeDocument(documentId);
   }
 
-  return { listForUser, listForTeam, createDocument, getDocument, deleteDocument };
+  return { listForUser, listForTeam, createDocument, getDocument, getPreview, deleteDocument };
 }
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;

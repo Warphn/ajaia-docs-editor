@@ -21,13 +21,13 @@ describe('templates', () => {
     await context.close();
   });
 
-  it('lists templates without their content', async () => {
+  it('lists templates with the content a document would start with', async () => {
     const response = await context.app.inject({ method: 'GET', url: '/api/templates', headers: { cookie } });
 
     expect(response.statusCode).toBe(200);
     const { templates } = response.json();
     expect(templates.map((template: { id: string }) => template.id)).toContain('incident-postmortem');
-    expect(templates[0]).not.toHaveProperty('contentHtml');
+    expect(templates[0].contentHtml).toContain('<h1>Feature spec');
   });
 
   it('creates a document prefilled from a template, with the template title', async () => {

@@ -7,6 +7,7 @@ import {
   documentDetailSchema,
   documentIdParamsSchema,
   documentListSchema,
+  documentPreviewSchema,
 } from './document.schemas.js';
 import type { DocumentsService } from './documents.service.js';
 
@@ -71,6 +72,28 @@ export const documentsRoutes: FastifyPluginAsyncZod<DocumentsRoutesOptions> = as
       },
     },
     async (request) => documentsService.getDocument(currentUserId(request), request.params.documentId),
+  );
+
+  app.get(
+    '/api/documents/:documentId/preview',
+    {
+      schema: {
+        tags: ['documents'],
+        summary: 'Get the start of a document, for a thumbnail',
+        description:
+          'The first blocks of the text and the drawings around the first page. Very heavy parts, such as large ' +
+          'pictures, are left out. Same access rule as opening the document.',
+        security: sessionSecurity,
+        params: documentIdParamsSchema,
+        response: {
+          200: documentPreviewSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => documentsService.getPreview(currentUserId(request), request.params.documentId),
   );
 
   app.delete(
