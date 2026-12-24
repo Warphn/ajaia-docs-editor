@@ -41,12 +41,13 @@ All routes except login/logout/demo/health require the session cookie.
 | POST | `/api/documents` | signed in | Create (optional `title`, `templateId`, `teamId`) |
 | POST | `/api/documents/import` | signed in | Multipart `file` (.txt/.md/.docx ≤ 5 MB) → new document; optional `?teamId=` |
 | GET | `/api/documents/:id` | any access | Document as last stored + caller's `access` |
+| GET | `/api/documents/:id/preview` | any access | Start of the text and drawings near the first page, for thumbnails (≤ 20 000 + 60 000 characters) |
 | DELETE | `/api/documents/:id` | owner | Delete (cascades shares) |
 | GET | `/api/documents/:id/shares` | any access | People with access |
 | POST | `/api/documents/:id/shares` | owner | Share by email with `viewer`/`editor` (upsert) |
 | DELETE | `/api/documents/:id/shares/:userId` | owner | Revoke |
 | GET | `/api/collaboration` | any access | Live editing (WebSocket): text, title and drawings. Viewers only receive |
-| GET | `/api/templates` | signed in | Template catalog (id, name, description, audience) |
+| GET | `/api/templates` | signed in | Template catalog (id, name, description, audience, content) |
 | GET | `/api/teams` | signed in | Teams I belong to, with members |
 | POST | `/api/teams` | signed in | Create a team (creator becomes its first member) |
 | POST | `/api/teams/:id/members` | team member | Add a member by email |

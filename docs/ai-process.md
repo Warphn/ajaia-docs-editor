@@ -133,4 +133,6 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 
 - **Shown before published:** the product owner asked for a site with personality, without excess. The agent proposed a direction in words, built only the landing page and the sign-in on a branch, and the look was approved there before anything else changed.
 - **Playing with it found what reading had not:** a script used the landing page like a visitor. Pulling one shape out of the page dragged its arrows along, stretched across the screen. Arrows now stay on their side, with a test.
+- **The live site was tested as a visitor again:** there, the page takes longer to start, and the script dragged the sketch while it was still drawing itself. Only one shape moved. The whole sketch now moves from the first moment.
+- **Measured, then limited:** thumbnails with diagrams made phones download 690 kB for pictures the size of a stamp. Phones now show the text of the diagram.
 - **A new page exposed an old bug:** next to a large headline, a tiny diagram was impossible to miss. Every Mermaid diagram in the app had been limited to 300 pixels, the browser's default size for an SVG.

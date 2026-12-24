@@ -18,7 +18,8 @@ apps/web/src
   drawing/      drawing engine shared by the canvas and the document
     model/      elements and geometry (plain TypeScript)
     legacy/     converter for scenes saved by the previous canvas
-  components/   Button, Dialog (native <dialog>), ConfirmDialog, ShareDialog, AppHeader, badges…
+  documents/    documents page: sidebar, templates, cards with thumbnails
+  components/   Button, Menu, Dialog (native <dialog>), ConfirmDialog, ShareDialog, AppHeader, badges…
   landing/      the landing page's live pieces: drawing board, two windows, sheets, diagram
   pages/        LandingPage, LoginPage, EditorPage (lazy-loaded), DocumentsPage
 ```
@@ -39,9 +40,13 @@ apps/web/src
 
 `/login` offers the three demo people first, one click each; the email form is folded below. After signing in, people return to the page that asked for it.
 
-## Team workspaces ([`DocumentsPage.tsx`](../apps/web/src/pages/DocumentsPage.tsx))
+## Documents page ([`documents/`](../apps/web/src/documents))
 
-A row of pills above the list switches between **Personal** (the existing *My documents* / *Shared with me* tabs) and each team the user belongs to; **New team** creates one and selects it. In a team, the list shows every document of the team, the member avatars open a dialog to add colleagues by email ([`TeamDialogs.tsx`](../apps/web/src/components/TeamDialogs.tsx)), and **New document**, **From template** and **Import file** create the document in that team. Owned team documents also appear under *My documents* with a team label, so nothing disappears from the personal view. Creating, importing or deleting refreshes both personal and team lists.
+A sidebar holds the places where documents are: **My documents**, **Shared with me** and each team (a row that scrolls on small screens). The current one is in the URL. In a team, the list shows every document of the team, and the member avatars open a dialog to add colleagues by email ([`TeamDialogs.tsx`](../apps/web/src/components/TeamDialogs.tsx)). Owned team documents also appear under *My documents* with a team label.
+
+- **Starting:** a blank sheet, a file to import, or a template shown as the sheet it gives. The new document goes to the place that is open.
+- **Thumbnails** ([decision 29](./decisions.md#29-thumbnails-drawn-in-the-browser)): each card is a small window onto the document's canvas, with the page and the drawings beside it. [`preview-frame.ts`](../apps/web/src/documents/preview-frame.ts) decides what fits; [`PreviewContent.tsx`](../apps/web/src/documents/PreviewContent.tsx) turns the stored HTML into React elements for a short list of tags, without injecting HTML.
+- **Search** filters the titles of the place that is open, without minding accents. `/` goes to it.
 
 ## Confirmations
 
@@ -70,16 +75,16 @@ The API decides access; the UI only reflects `document.access`:
 
 ## Design
 
-Engineering-paper look: the document is a white sheet on a dotted canvas; everything else is quiet. Landing page and sign-in are the loud part: blueprint blue, white hand-drawn lines and the yellow of the logo. IBM Plex Sans (UI and content), IBM Plex Sans Condensed (large headings) and IBM Plex Mono (code). Color tokens are defined once in [`styles.css`](../apps/web/src/styles.css) (`@theme`), and components use only tokens, so the dark theme is the same tokens with other values. Lists of documents are table-like rows rather than card grids, so titles, owners and dates scan quickly.
+Engineering-paper look: the document is a white sheet on a dotted canvas; everything else is quiet. Landing page and sign-in are the loud part: blueprint blue, white hand-drawn lines and the yellow of the logo. IBM Plex Sans (UI and content), IBM Plex Sans Condensed (large headings) and IBM Plex Mono (code). Color tokens are defined once in [`styles.css`](../apps/web/src/styles.css) (`@theme`), and components use only tokens, so the dark theme is the same tokens with other values. Everything that floats (menus, tool palette, view controls) shares one panel style.
 
 **Scopes:** drawings store color names, so a CSS class changes the palette of everything inside it. `.blueprint` gives white lines on blue and `.always-light` gives paper that stays light in any theme; that is how a shape changes color when it enters the page.
 
-**Dark mode** ([`theme.ts`](../apps/web/src/theme/theme.ts)): `data-theme="dark"` on `<html>` switches the tokens. Without a stored choice the system setting applies (and is followed live); the header button stores `light`/`dark` in `localStorage`. An inline script in [`index.html`](../apps/web/index.html) applies the theme before the first paint, so there is no light flash. Details:
+**Dark mode** ([`theme.ts`](../apps/web/src/theme/theme.ts)): `data-theme="dark"` on `<html>` switches the tokens. Without a stored choice the system setting applies (and is followed live); the account menu stores `light`/`dark` in `localStorage`. An inline script in [`index.html`](../apps/web/index.html) applies the theme before the first paint, so there is no light flash. Details:
 - Dark values only apply on `screen`, so print/PDF always uses the light page.
 - `on-accent` is the text color on filled buttons (white in light, near-black in dark, where the primary blue must be light enough to read as link text); code blocks have their own tokens.
 - Mermaid diagrams and pictures of older drawings stay light (white background), like a pasted picture: no re-rendering, and they print as shown.
 - Drawings follow the theme: colors are stored by name (`ink`, `red`, …) and resolved by CSS variables. Print and exported files always use the light values.
-- In the editor on small screens the toggle is hidden from the header (the title needs the room); it stays on the documents list.
+- The toggle is in the account menu. In the editor on small screens that menu is hidden (the title needs the room); it stays on the documents page.
 - Palette checked against WCAG AA: body text ≥ 13:1, muted ≥ 7:1, faint text and links ≥ 4.5:1.
 
 Accessibility basics: semantic landmarks, labelled controls and icon buttons, `role="status"` for save state, `role="alert"` for errors, visible focus ring, native `<dialog>` (focus trap + Esc), reduced-motion respected, responsive down to 360 px.
@@ -100,7 +105,7 @@ On screens ≥ 768 px the editor is an infinite canvas with the document page on
 
 ### Tools and shortcuts
 
-The tools are always in the top toolbar. While a drawing tool is active or a shape is selected, font, font size, line color, background, width and dashes take the place of the text formatting.
+From 1024 px, the tools are in a palette beside the page; below that, where the palette would cover the page, they are in the top toolbar. While a drawing tool is active or a shape is selected, font, font size, line color, background, width and dashes take the place of the text formatting.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
@@ -140,7 +145,7 @@ Yjs skips the parts of an undo that someone else has changed since. For text tha
 
 - Scenes saved by the previous canvas are [converted](../apps/web/src/drawing/legacy/convert-legacy-scene.ts) when the document is opened by someone who can edit it, and stored in the new format. Two browsers converting at once give the same result. Colors become solid, so see-through shapes are placed behind what they covered; cropped and flipped pictures are wrapped in an SVG that shows them as before. Pictures of drawings included earlier stay pictures.
 - **Export PDF:** `window.print()` with a print stylesheet that hides the app chrome and the canvas around the page; the document title becomes the PDF file name.
-- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. The handwriting travels inside them; other fonts are named, and replaced by a similar one where they are missing. In the canvas layout it is a button next to **Export PDF**; on small screens both formats sit behind one **Export** menu ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
+- **Export Markdown:** [`export-markdown.ts`](../apps/web/src/editor/export-markdown.ts) converts `editor.getHTML()` with Turndown and downloads `<title>.md`; drawings become embedded SVG pictures. The handwriting travels inside them; other fonts are named, and replaced by a similar one where they are missing. Both formats are in the **Export** menu of the header ([`ExportMenu.tsx`](../apps/web/src/components/ExportMenu.tsx)). See [decision 19](./decisions.md#19-markdown-export-in-the-browser-with-turndown).
 
 ## Pages: what you see is what you export
 
@@ -164,4 +169,4 @@ A custom TipTap node ([`mermaid-diagram-extension.ts`](../apps/web/src/editor/me
 
 ## Bundle
 
-Landing, sign-in and editor are code-split with `React.lazy`. JS and CSS (gzip, production build): landing 151 kB, sign-in 133 kB, documents list 112 kB. The canvas costs about 40 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 352 kB, plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.
+Landing, sign-in and editor are code-split with `React.lazy`. JS and CSS (gzip, production build): landing 153 kB, sign-in 135 kB, documents page 133 kB with its thumbnails. The canvas costs about 40 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid (up to 690 kB, depending on the diagrams) loads only when there is a diagram to draw: in a document, or in a thumbnail once the browser is idle. Phones never load it for thumbnails. Opening a document downloads 352 kB, plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.

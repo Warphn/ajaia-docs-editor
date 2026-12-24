@@ -64,6 +64,7 @@ Creating, importing, sharing and deleting are ordinary HTTP requests. The ones t
 | Drawings in the document | `apps/web/src/editor/drawing/` | TipTap block, moves to and from the canvas |
 | Drawing contract | `apps/api/src/modules/canvas/drawing.schemas.ts` | Validates canvas scenes and drawing blocks |
 | File import | `apps/api/src/modules/imports/` | marked (.md), mammoth (.docx), escaped text |
+| Thumbnails | `apps/api/src/modules/documents/document-preview.ts`, `apps/web/src/documents/` | Start of a document, drawn by the browser |
 | Team workspaces | `apps/api/src/modules/teams/`, `apps/web/src/pages/DocumentsPage.tsx` | Membership = edit access, resolved in the same query as owner/shares |
 
 Details: [backend](./backend.md) · [frontend](./frontend.md) · [database](./database/database.md) · [testing](./testing.md).

@@ -180,3 +180,15 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Alternatives:** a video or screenshots (lighter, but nothing to try, and out of date after each change); opening the real editor as a guest (needs anonymous documents on the server, and cleaning them up); the usual page of feature cards.
 - **Tradeoffs:** the landing page downloads the drawing engine (151 kB in total). The board needs a mouse and a wide screen; phones see a still page. The strong color stops at the sign-in, because inside the app the documents matter more than the brand.
 - **Motion:** only the sketch draws itself, once, and not when the system asks for reduced motion. Everything else moves in answer to the visitor.
+
+### 29. Thumbnails drawn in the browser
+- **Context:** the documents page was a list of titles, and documents that hold drawings look different from each other.
+- **Decision:** a light route returns the start of a document and the drawings near its first page; the browser draws them small, with the same renderer as the editor. Cards ask for it only when they get close to the screen, and again only when the document changes.
+- **Alternatives:** pictures generated on the server (a headless browser does not fit in the free plan's memory, and every edit makes them old); pictures uploaded by whoever edits (viewers of imported documents would have none, and the server cannot check that a picture matches the text); sending the content with the list (heavy for people with many documents).
+- **Tradeoffs:** one request per visible card. Pictures over 20 kB are left out. A canvas in the old format appears without drawings until someone opens it. On large screens, a list with diagrams loads the diagram library in the background, which opening one of them would need anyway.
+
+### 30. Drawing tools beside the page
+- **Context:** one toolbar held more than 20 controls for two different things, text and drawings. Undo was in two places, and exports sat among the page controls.
+- **Decision:** drawing tools go to a palette on the canvas, where they are used. The top toolbar has the text formatting, or the style of what is selected. Export moved to the header, and view controls became one panel.
+- **Alternatives:** keeping one toolbar and hiding tools in menus (one more click for the most used ones); a toolbar that appears over the selected text (covers the text being read).
+- **Tradeoffs:** the pointer travels further between text and drawing tools; the keyboard shortcuts avoid it. Below 1024 px the palette would cover the page, so the tools stay in the toolbar.

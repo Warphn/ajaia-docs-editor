@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-601 tests (150 API, 451 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+648 tests (170 API, 478 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -25,8 +25,8 @@ Test where the risk is: access control, data integrity and simultaneous edits. U
 | Unit | [`resolve-duplicates.test.ts`](../apps/api/src/modules/collaboration/resolve-duplicates.test.ts) | A shape found in two places stays in one; drawings with the same id are told apart |
 | Unit | [`drawing.schemas.test.ts`](../apps/api/src/modules/canvas/drawing.schemas.test.ts) | A scene converted from the old format by the web app is accepted by the API |
 | Integration | [`teams.test.ts`](../apps/api/test/teams.test.ts) | Seeded demo teams, create (name trimmed, empty → 400), add member by email (duplicate → 400, unknown email → 404, non-member → 404), create a document in a team (non-member → 404), members list and edit team documents without a share, non-members get 404 |
-| Unit | [`demo-content.test.ts`](../apps/api/src/db/demo-content.test.ts) | Seeded documents survive the sanitizer unchanged; the seeded sketch is a valid canvas scene |
-| Integration | [`seed.test.ts`](../apps/api/test/seed.test.ts) | Running the seed twice creates nothing new; Alice gets a document with a drawing and one she can only read |
+| Unit | [`demo-content.test.ts`](../apps/api/src/db/demo-content.test.ts) | Seeded documents survive the sanitizer unchanged; the seeded sketches are valid canvas scenes |
+| Integration | [`seed.test.ts`](../apps/api/test/seed.test.ts) | Running the seed twice creates nothing new; Alice gets documents of her own, one with drawings around it, and one she can only read |
 | Integration | [`demo-reset.test.ts`](../apps/api/test/demo-reset.test.ts) | Restores vandalized examples after the interval and not before, keeps sessions valid, never touches accounts outside the demo |
 | Unit | [`config.test.ts`](../apps/api/src/config.test.ts) | The demo reset is off by default; invalid intervals stop the startup |
 | Integration | [`health.test.ts`](../apps/api/test/health.test.ts) | App boots, OpenAPI document is served |
@@ -53,6 +53,12 @@ Test where the risk is: access control, data integrity and simultaneous edits. U
 | Component (web) | [`ExportMenu.test.tsx`](../apps/web/src/components/ExportMenu.test.tsx) | Runs the chosen export and closes; Esc closes without exporting |
 | Unit (web) | [`theme.test.ts`](../apps/web/src/theme/theme.test.ts) | A stored choice beats the system setting; no choice follows the system; invalid or unavailable storage falls back; applying a theme sets `data-theme` and `color-scheme` even when it cannot be stored |
 | Component (web) | [`ConfirmDialog.test.tsx`](../apps/web/src/components/ConfirmDialog.test.tsx) | Confirm runs the action, Cancel does not, buttons disabled with a pending label while the action runs, failure message shown |
+| Unit | [`document-preview.test.ts`](../apps/api/src/modules/documents/document-preview.test.ts) | The start of a document is cut between blocks and loses nothing; heavy parts and far drawings are left out |
+| Integration | [`document-preview.test.ts`](../apps/api/test/document-preview.test.ts) | Thumbnails follow the access rule: shared person 200, others 404, no session 401 |
+| Unit (web) | [`hero-board.test.ts`](../apps/web/src/landing/hero-board.test.ts), [`shared-caret.test.ts`](../apps/web/src/landing/shared-caret.test.ts), [`sheet-flow.test.ts`](../apps/web/src/landing/sheet-flow.test.ts) | Landing page: what is on the page and the room it takes, arrows stay on their side, the other person's cursor, lines per sheet |
+| Unit (web) | [`preview-frame.test.ts`](../apps/web/src/documents/preview-frame.test.ts), [`matches-title.test.ts`](../apps/web/src/documents/matches-title.test.ts) | What a thumbnail shows; search by words, without accents |
+| Component (web) | [`PreviewContent.test.tsx`](../apps/web/src/documents/PreviewContent.test.tsx) | Stored HTML becomes elements; unknown tags, scripts and remote images are dropped |
+| Component (web) | [`DocumentsPage.test.tsx`](../apps/web/src/pages/DocumentsPage.test.tsx), [`LoginPage.test.tsx`](../apps/web/src/pages/LoginPage.test.tsx), [`AccountMenu.test.tsx`](../apps/web/src/components/AccountMenu.test.tsx) | Places, search, template into a team, delete asks first; one-click sign-in and return to the requested page; theme and sign out |
 
 Integration tests use the real app built by `buildApp`, through Fastify's `inject`. The live editing ones open a local port, because they connect with the same client the browser uses.
 

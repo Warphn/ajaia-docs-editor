@@ -22,13 +22,13 @@
 - **Diagrams as text.** Mermaid blocks with live preview.
 - **Import and export.** `.docx`, `.md` and `.txt` in; PDF and Markdown out.
 - **Sharing and teams.** Viewer and editor roles per document, plus team workspaces where every member can edit.
-- **Templates** for specs, RFCs and postmortems, and dark mode.
+- **Templates** for specs, RFCs and postmortems, thumbnails of each document with its drawings, and dark mode.
 
-| Dark mode | Diagrams with live preview |
+| Documents | Diagrams with live preview |
 |---|---|
-| ![Editor in dark mode](docs/screenshots/dark-mode.png) | ![Mermaid diagram editor](docs/screenshots/diagram-editor.png) |
-| **View-only access** | **Templates** |
-| ![Read-only document](docs/screenshots/view-only.png) | ![Template gallery](docs/screenshots/templates.png) |
+| ![Documents page: templates to start from and a thumbnail of each document with its drawings](docs/screenshots/documents.png) | ![Mermaid diagram editor](docs/screenshots/diagram-editor.png) |
+| **View-only access** | **Dark mode** |
+| ![Read-only document](docs/screenshots/view-only.png) | ![Editor in dark mode](docs/screenshots/dark-mode.png) |
 
 ## Engineering highlights
 
@@ -49,7 +49,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 601 tests, API and web
+npm test         # 648 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try live editing, sign in as two people in different browsers and open a document shared between them, such as **Welcome to Dofa** (Alice and Bob).
