@@ -1,4 +1,5 @@
 import type { CanvasScene } from '../modules/canvas/canvas.schemas.js';
+import type { DrawingElement } from '../modules/canvas/drawing.schemas.js';
 
 /**
  * Documents shown to demo visitors. HTML must only use markup the editor supports;
@@ -9,6 +10,9 @@ const escapeAttribute = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const mermaidBlock = (source: string) => `<div data-type="mermaid" data-source="${escapeAttribute(source)}"></div>`;
+
+const drawingBlock = (drawingId: string, elements: readonly DrawingElement[]) =>
+  `<div data-type="drawing" data-drawing-id="${drawingId}" data-drawing="${escapeAttribute(JSON.stringify(elements))}"></div>`;
 
 export const WELCOME_DOCUMENT_HTML = [
   '<h1>Welcome to Dofa</h1>',
@@ -73,12 +77,32 @@ function baseElement(id: string, box: Box, seed: number) {
   };
 }
 
-function stickyNote(id: string, box: Box, label: string, fill: 'yellow' | 'blue' | 'green', seed: number) {
+type Fill = 'none' | 'yellow' | 'blue' | 'green' | 'orange';
+
+function stickyNote(id: string, box: Box, label: string, fill: Fill, seed: number) {
   return { ...baseElement(id, box, seed), type: 'rectangle' as const, fill, label, fontSize: 18 };
 }
 
-/** Straight down from one note to the next, already leaving the gap the editor keeps from each outline. */
-function downwardArrow(id: string, box: Box, startId: string, endId: string, seed: number) {
+function figure(
+  id: string,
+  type: 'person' | 'service' | 'queue' | 'database' | 'bucket',
+  box: Box,
+  label: string,
+  fill: Fill,
+  seed: number,
+) {
+  return { ...baseElement(id, box, seed), type, fill, label, fontSize: 18 };
+}
+
+/** A width close to the real one: the browser measures the text again as soon as someone edits it. */
+function heading(id: string, position: { x: number; y: number }, text: string, seed: number) {
+  const fontSize = 24;
+  const box = { ...position, width: text.length * fontSize * 0.55, height: fontSize * 1.25 };
+  return { ...baseElement(id, box, seed), type: 'text' as const, text, fontSize };
+}
+
+/** From one shape to the next, straight, already leaving the gap the editor keeps from each outline. */
+function straightArrow(id: string, box: Box, startId: string, endId: string, seed: number) {
   return {
     ...baseElement(id, box, seed),
     type: 'arrow' as const,
@@ -95,17 +119,108 @@ function downwardArrow(id: string, box: Box, startId: string, endId: string, see
 export const WELCOME_CANVAS_SCENE: CanvasScene = {
   version: 2,
   elements: [
-    {
-      ...baseElement('sketch-title', { x: 840, y: 40, width: 184.8, height: 30 }, 101),
-      type: 'text',
-      text: 'Sketch it here',
-      fontSize: 24,
-    },
+    heading('sketch-title', { x: 840, y: 40 }, 'Sketch it here', 101),
     stickyNote('note-idea', { x: 840, y: 95, width: 190, height: 80 }, 'Rough idea', 'yellow', 102),
-    downwardArrow('arrow-idea-sketch', { x: 935, y: 181, width: 0, height: 53 }, 'note-idea', 'note-sketch', 103),
+    straightArrow('arrow-idea-sketch', { x: 935, y: 181, width: 0, height: 53 }, 'note-idea', 'note-sketch', 103),
     stickyNote('note-sketch', { x: 840, y: 240, width: 190, height: 80 }, 'Quick sketch', 'blue', 104),
-    downwardArrow('arrow-sketch-document', { x: 935, y: 326, width: 0, height: 53 }, 'note-sketch', 'note-document', 105),
+    straightArrow('arrow-sketch-document', { x: 935, y: 326, width: 0, height: 53 }, 'note-sketch', 'note-document', 105),
     stickyNote('note-document', { x: 840, y: 385, width: 190, height: 80 }, 'Drag it onto\nthe page', 'green', 106),
   ],
   pagePosition: { x: 0, y: 0 },
 };
+
+/** The path of an order, as wide as the text of the page. */
+const CHECKOUT_DRAWING = [
+  figure('customer', 'person', { x: 0, y: 0, width: 80, height: 104 }, 'Buyer', 'none', 201),
+  straightArrow('customer-checkout', { x: 86, y: 60, width: 32, height: 0 }, 'customer', 'checkout', 202),
+  figure('checkout', 'service', { x: 124, y: 14, width: 144, height: 92 }, 'Checkout', 'blue', 203),
+  straightArrow('checkout-orders', { x: 274, y: 60, width: 32, height: 0 }, 'checkout', 'orders', 204),
+  figure('orders', 'queue', { x: 312, y: 22, width: 116, height: 76 }, 'orders', 'yellow', 205),
+  straightArrow('orders-payments', { x: 434, y: 60, width: 32, height: 0 }, 'orders', 'payments', 206),
+  figure('payments', 'database', { x: 472, y: 8, width: 114, height: 104 }, 'Payments', 'green', 207),
+];
+
+export const ARCHITECTURE_DOCUMENT_HTML = [
+  '<h1>Checkout architecture</h1>',
+  '<p>How an order travels from the buyer to the payment provider, and what happens when a part of the way is down.</p>',
+  drawingBlock('checkout-path', CHECKOUT_DRAWING),
+  '<h2>Rules</h2>',
+  '<ul>',
+  '<li><p><strong>Checkout never calls the provider.</strong> It stores the order and answers in under 200 ms.</p></li>',
+  '<li><p><strong>One order, one message.</strong> Both are written in the same transaction.</p></li>',
+  '<li><p><strong>Workers can stop at any time.</strong> A message that was not confirmed is delivered again.</p></li>',
+  '</ul>',
+  '<h2>When something fails</h2>',
+  '<ol>',
+  '<li><p>Provider down: orders wait in the queue, and buyers see “payment pending”.</p></li>',
+  '<li><p>Worker down: another one takes its messages after 30 seconds.</p></li>',
+  '<li><p>Database down: checkout stops. This is the one we cannot hide.</p></li>',
+  '</ol>',
+].join('');
+
+/** What the team is still discussing stays outside of the page. */
+export const ARCHITECTURE_CANVAS_SCENE: CanvasScene = {
+  version: 2,
+  elements: [
+    heading('next-title', { x: 850, y: 40 }, 'Next quarter', 211),
+    figure('receipts', 'service', { x: 870, y: 95, width: 150, height: 92 }, 'Receipts', 'orange', 212),
+    straightArrow('receipts-files', { x: 945, y: 193, width: 0, height: 50 }, 'receipts', 'files', 213),
+    figure('files', 'bucket', { x: 885, y: 249, width: 120, height: 104 }, 'PDFs', 'yellow', 214),
+    stickyNote('question', { x: 850, y: 393, width: 190, height: 90 }, 'Do we keep them\nfor 5 years?', 'none', 215),
+  ],
+  pagePosition: { x: 0, y: 0 },
+};
+
+export const POSTMORTEM_DOCUMENT_HTML = [
+  '<h1>Postmortem: order emails sent twice</h1>',
+  '<p><strong>Severity:</strong> 3 · <strong>Duration:</strong> 47 minutes · <strong>Owner:</strong> Alice Martins</p>',
+  '<h2>Summary</h2>',
+  '<p>After a deploy, 1,204 buyers received the same confirmation email two or three times. Nobody was charged twice.</p>',
+  '<h2>Timeline</h2>',
+  '<ul>',
+  '<li><p><strong>14:02</strong> New worker version goes live.</p></li>',
+  '<li><p><strong>14:10</strong> Support reports the first repeated email.</p></li>',
+  '<li><p><strong>14:31</strong> We see messages coming back to the queue.</p></li>',
+  '<li><p><strong>14:49</strong> Previous version restored.</p></li>',
+  '</ul>',
+  '<h2>Root cause</h2>',
+  '<p>The worker confirmed a message only after the email provider answered. The answer now took longer than the time a message stays reserved, so another worker sent it again.</p>',
+  '<pre><code class="language-ts">await sendEmail(order);\nawait queue.confirm(message); // 40 s later, the message was not ours anymore</code></pre>',
+  '<h2>What changes</h2>',
+  '<ol>',
+  '<li><p>Record each email before sending it, with a unique key per order.</p></li>',
+  '<li><p>Alert when a message is delivered more than twice.</p></li>',
+  '</ol>',
+].join('');
+
+export const RELEASE_CHECKLIST_HTML = [
+  '<h1>Release checklist</h1>',
+  '<p>Shared with everyone in the <strong>Mobile app</strong> team. Version 4.2 goes out on Thursday.</p>',
+  mermaidBlock('flowchart LR\n  Freeze --> Test[Smoke tests]\n  Test --> Stores\n  Stores --> Rollout[10% rollout]'),
+  '<h2>Before</h2>',
+  '<ul>',
+  '<li><p>Freeze the release branch</p></li>',
+  '<li><p>Run the smoke tests on the oldest phone we support</p></li>',
+  '<li><p>Update the store notes</p></li>',
+  '</ul>',
+  '<h2>After</h2>',
+  '<ul>',
+  '<li><p>Watch crashes for one hour at 10%</p></li>',
+  '<li><p>Open to everyone the next morning</p></li>',
+  '</ul>',
+].join('');
+
+export const ON_CALL_HANDBOOK_HTML = [
+  '<h1>On-call handbook</h1>',
+  '<p>Shared with everyone in the <strong>Platform</strong> team. Read it before your first week, not during the first alert.</p>',
+  '<h2>When the phone rings</h2>',
+  '<ol>',
+  '<li><p>Acknowledge the alert</p></li>',
+  '<li><p>Check the dashboards: is anyone affected right now?</p></li>',
+  '<li><p>If a deploy is less than an hour old, undo it first and ask later</p></li>',
+  '<li><p>Write the incident note while you still remember</p></li>',
+  '</ol>',
+  '<h2>Useful commands</h2>',
+  '<pre><code class="language-bash">deploy list --last 5\ndeploy undo checkout\nqueue depth orders</code></pre>',
+  '<blockquote><p>Calling a colleague at night is fine. Guessing alone is not.</p></blockquote>',
+].join('');

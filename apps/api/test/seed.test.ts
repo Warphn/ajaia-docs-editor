@@ -26,7 +26,7 @@ describe('demo seed', () => {
     expect(await countRows()).toEqual(countsAfterFirstSeed);
   });
 
-  it('gives Alice one owned document with a drawing and one she can only read', async () => {
+  it('gives Alice documents of her own, one with drawings around it, and one she can only read', async () => {
     const login = await context.app.inject({
       method: 'POST',
       url: '/api/auth/login',

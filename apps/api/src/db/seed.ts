@@ -1,8 +1,19 @@
 import { hash } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { RFC_DOCUMENT_HTML, WELCOME_CANVAS_SCENE, WELCOME_DOCUMENT_HTML } from './demo-content.js';
+import {
+  ARCHITECTURE_CANVAS_SCENE,
+  ARCHITECTURE_DOCUMENT_HTML,
+  ON_CALL_HANDBOOK_HTML,
+  POSTMORTEM_DOCUMENT_HTML,
+  RELEASE_CHECKLIST_HTML,
+  RFC_DOCUMENT_HTML,
+  WELCOME_CANVAS_SCENE,
+  WELCOME_DOCUMENT_HTML,
+} from './demo-content.js';
 import { documents, documentShares, teamMembers, teams, users } from './schema.js';
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
 
 /** Shared password for every demo account. Documented in the README and on the login page. */
 export const DEMO_PASSWORD = 'demo1234';
@@ -62,6 +73,23 @@ export async function seedDemoData(db: Database, accountIds: ReadonlyMap<string,
     role: 'editor',
   });
 
+  // Older than the welcome document, which stays first in the list.
+  await db.insert(documents).values([
+    {
+      ownerId: userIdsByEmail.get('alice@example.com')!,
+      title: 'Checkout architecture',
+      contentHtml: ARCHITECTURE_DOCUMENT_HTML,
+      canvasScene: ARCHITECTURE_CANVAS_SCENE,
+      updatedAt: hoursAgo(3),
+    },
+    {
+      ownerId: userIdsByEmail.get('alice@example.com')!,
+      title: 'Postmortem: order emails sent twice',
+      contentHtml: POSTMORTEM_DOCUMENT_HTML,
+      updatedAt: hoursAgo(26),
+    },
+  ]);
+
   const [rfcDocument] = await db
     .insert(documents)
     .values({
@@ -85,10 +113,8 @@ const DEMO_TEAMS = [
     memberEmails: ['alice@example.com', 'bob@example.com'],
     document: {
       ownerEmail: 'bob@example.com',
-      title: 'Mobile app — release checklist',
-      contentHtml:
-        '<h1>Release checklist</h1><p>Shared with everyone in the <strong>Mobile app</strong> team.</p>' +
-        '<ul><li>Freeze the release branch</li><li>Run the smoke tests</li><li>Update the store notes</li></ul>',
+      title: 'Release checklist',
+      contentHtml: RELEASE_CHECKLIST_HTML,
     },
   },
   {
@@ -96,10 +122,8 @@ const DEMO_TEAMS = [
     memberEmails: ['alice@example.com', 'carol@example.com'],
     document: {
       ownerEmail: 'carol@example.com',
-      title: 'Platform — on-call handbook',
-      contentHtml:
-        '<h1>On-call handbook</h1><p>Shared with everyone in the <strong>Platform</strong> team.</p>' +
-        '<ol><li>Acknowledge the alert</li><li>Check the dashboards</li><li>Write the incident note</li></ol>',
+      title: 'On-call handbook',
+      contentHtml: ON_CALL_HANDBOOK_HTML,
     },
   },
 ];
