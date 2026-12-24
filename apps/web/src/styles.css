@@ -3,6 +3,7 @@
 
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 
   --color-canvas: #edf0f4;
@@ -102,6 +103,45 @@
   :root[data-theme="dark"] .document-content .mermaid-diagram svg {
     padding: 12px;
   }
+}
+
+/* Paper that stays light whatever the theme or the background around it. The values are those of the light theme. */
+.always-light {
+  --color-canvas: #edf0f4;
+  --color-canvas-dot: #c9d0db;
+  --color-sheet: #ffffff;
+  --color-ink: #1b2230;
+  --color-ink-muted: #5b6578;
+  --color-ink-faint: #8a93a3;
+  --color-line: #d5dbe4;
+  --color-line-strong: #b9c2cf;
+  --color-primary: #2747c9;
+  --color-primary-hover: #1f3aa6;
+  --color-primary-soft: #e8edfc;
+  --color-success: #1f7a4d;
+  --color-success-soft: #e6f4ec;
+  --color-warning: #a15c07;
+  --color-warning-soft: #fdf3e2;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-guide: #d6249f;
+  --color-on-accent: #ffffff;
+  --color-code-background: #1b2230;
+  --color-code-text: #e6eaf2;
+  --drawing-stroke-ink: #1b2230;
+  --drawing-stroke-red: #c92a2a;
+  --drawing-stroke-orange: #d9480f;
+  --drawing-stroke-yellow: #a87400;
+  --drawing-stroke-green: #2b8a3e;
+  --drawing-stroke-blue: #1864ab;
+  --drawing-fill-ink: #dfe3ea;
+  --drawing-fill-red: #ffc9c9;
+  --drawing-fill-orange: #ffd8a8;
+  --drawing-fill-yellow: #ffec99;
+  --drawing-fill-green: #b2f2bb;
+  --drawing-fill-blue: #a5d8ff;
+  color: var(--color-ink);
+  color-scheme: light;
 }
 
 @layer base {

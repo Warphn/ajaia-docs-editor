@@ -1,17 +1,34 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { FullPageMessage } from './components/FullPageMessage';
 import { DocumentsPage } from './pages/DocumentsPage';
-import { LoginPage } from './pages/LoginPage';
 
+// These two carry the drawing engine, which the list of documents does not need.
+const LandingPage = lazy(() => import('./pages/LandingPage').then((module) => ({ default: module.LandingPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })));
 // The editor (TipTap/ProseMirror) is the heaviest part of the bundle; load it only when a document is opened.
 const EditorPage = lazy(() => import('./pages/EditorPage').then((module) => ({ default: module.EditorPage })));
 
 export function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={null}>
+            <LandingPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={null}>
+            <LoginPage />
+          </Suspense>
+        }
+      />
       <Route
         path="/documents"
         element={
@@ -30,7 +47,6 @@ export function App() {
           </RequireAuth>
         }
       />
-      <Route path="/" element={<Navigate to="/documents" replace />} />
       <Route
         path="*"
         element={<FullPageMessage title="Page not found" description="Check the address or go back to your documents." />}
