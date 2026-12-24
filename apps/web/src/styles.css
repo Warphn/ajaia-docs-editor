@@ -231,8 +231,15 @@
   margin: 2em 0;
 }
 
+/* Without a width of its own, the box would give the SVG the browser's default of 300 pixels. */
+.mermaid-diagram {
+  width: 100%;
+}
+
+/* Mermaid sets the natural width of each diagram as its maximum. */
 .mermaid-diagram svg {
-  max-width: 100%;
+  display: block;
+  margin-inline: auto;
   height: auto;
 }
 
