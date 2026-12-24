@@ -19,7 +19,8 @@ apps/web/src
     model/      elements and geometry (plain TypeScript)
     legacy/     converter for scenes saved by the previous canvas
   components/   Button, Dialog (native <dialog>), ConfirmDialog, ShareDialog, AppHeader, badges…
-  pages/        LoginPage, DocumentsPage, EditorPage (lazy-loaded)
+  landing/      the landing page's live pieces: drawing board, two windows, sheets, diagram
+  pages/        LandingPage, LoginPage, EditorPage (lazy-loaded), DocumentsPage
 ```
 
 ## State
@@ -27,6 +28,16 @@ apps/web/src
 - **Server state** lives in TanStack Query (documents list, document, shares, current user). Mutations invalidate the affected queries. On login/logout the whole cache is cleared so one user's data never shows for another.
 - **Open document:** text, title and drawings live in one Yjs document, shared with everyone who has it open. TanStack Query only holds who owns it and what the current user may do.
 - **URL state:** the active tab (`?tab=shared`) and the selected team (`?team=<id>`), so both are linkable and survive reloads.
+
+## Landing page and sign-in ([`landing/`](../apps/web/src/landing))
+
+`/` shows the product instead of describing it ([decision 28](./decisions.md#28-a-landing-page-made-of-the-product)). Each piece runs the app's own code, in memory and without an account:
+
+- **Board** ([`BlueprintBoard.tsx`](../apps/web/src/landing/BlueprintBoard.tsx)): the drawing engine with the same tools, guides, library and undo. [`hero-board.ts`](../apps/web/src/landing/hero-board.ts), plain functions, decides what is on the page and how much room the text makes. It needs a mouse and 1200 px; other screens show the page with the drawing in it, so touch scrolling is never captured.
+- **Sheets** use the editor's `flowIntoPages`, and **diagrams** the editor's Mermaid renderer, downloaded only when that section is near the screen.
+- **Two windows** are the exception: one text shown twice in the same browser, and the page says so.
+
+`/login` offers the three demo people first, one click each; the email form is folded below. After signing in, people return to the page that asked for it.
 
 ## Team workspaces ([`DocumentsPage.tsx`](../apps/web/src/pages/DocumentsPage.tsx))
 
@@ -59,7 +70,9 @@ The API decides access; the UI only reflects `document.access`:
 
 ## Design
 
-Engineering-paper look: the document is a white sheet on a dotted canvas; everything else is quiet. IBM Plex Sans (UI and content) and IBM Plex Mono (code). Color tokens are defined once in [`styles.css`](../apps/web/src/styles.css) (`@theme`), and components use only tokens, so the dark theme is the same tokens with other values. Lists of documents are table-like rows rather than card grids, so titles, owners and dates scan quickly.
+Engineering-paper look: the document is a white sheet on a dotted canvas; everything else is quiet. Landing page and sign-in are the loud part: blueprint blue, white hand-drawn lines and the yellow of the logo. IBM Plex Sans (UI and content), IBM Plex Sans Condensed (large headings) and IBM Plex Mono (code). Color tokens are defined once in [`styles.css`](../apps/web/src/styles.css) (`@theme`), and components use only tokens, so the dark theme is the same tokens with other values. Lists of documents are table-like rows rather than card grids, so titles, owners and dates scan quickly.
+
+**Scopes:** drawings store color names, so a CSS class changes the palette of everything inside it. `.blueprint` gives white lines on blue and `.always-light` gives paper that stays light in any theme; that is how a shape changes color when it enters the page.
 
 **Dark mode** ([`theme.ts`](../apps/web/src/theme/theme.ts)): `data-theme="dark"` on `<html>` switches the tokens. Without a stored choice the system setting applies (and is followed live); the header button stores `light`/`dark` in `localStorage`. An inline script in [`index.html`](../apps/web/index.html) applies the theme before the first paint, so there is no light flash. Details:
 - Dark values only apply on `screen`, so print/PDF always uses the light page.
@@ -151,4 +164,4 @@ A custom TipTap node ([`mermaid-diagram-extension.ts`](../apps/web/src/editor/me
 
 ## Bundle
 
-The editor route is code-split with `React.lazy`, so the login page and the list load ≈ 100 kB gzip of JavaScript. The canvas costs about 40 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 348 kB of JS/CSS (gzip, production build), plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.
+Landing, sign-in and editor are code-split with `React.lazy`. JS and CSS (gzip, production build): landing 151 kB, sign-in 133 kB, documents list 112 kB. The canvas costs about 40 kB gzip and its workspace is loaded only in the canvas layout, and Mermaid loads only when a document contains a diagram. Opening a document downloads 352 kB, plus a 25 kB font when there is drawn text. Live editing accounts for 56 kB of it.

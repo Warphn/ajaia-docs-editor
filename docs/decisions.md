@@ -173,3 +173,10 @@ Each entry: decision, alternatives considered, tradeoff, reason.
 - **Decision:** 16 figures (database, queue, service, person, cloud…) that are shape types like the rectangle: one element with a label, colors, resizing and attached arrows. Each one is a function from width and height to SVG paths ([`figures.ts`](../apps/web/src/drawing/model/figures.ts)).
 - **Alternatives:** figures made of several shapes, as in Excalidraw (they need grouping, or fall apart when dragged); vendor icons such as AWS's (trademark rules, and pictures that ignore the theme and the hand-drawn style); importing `.excalidrawlib` files (needs grouping first).
 - **Tradeoffs:** adding a figure is a code change, and people cannot save their own. The API lists the accepted types, so both apps change together; a shared example file is tested by both.
+
+### 28. A landing page made of the product
+- **Context:** the demo opened on a password form. Visitors of a portfolio project decide in seconds, and nothing on that screen showed what Dofa does.
+- **Decision:** `/` is a landing page whose first screen is a working drawing board next to a document. Drawings are dragged in with the app's own engine, without an account. Below it, three small working pieces. The look comes from technical drawing: blueprint paper, white hand-drawn lines.
+- **Alternatives:** a video or screenshots (lighter, but nothing to try, and out of date after each change); opening the real editor as a guest (needs anonymous documents on the server, and cleaning them up); the usual page of feature cards.
+- **Tradeoffs:** the landing page downloads the drawing engine (151 kB in total). The board needs a mouse and a wide screen; phones see a still page. The strong color stops at the sign-in, because inside the app the documents matter more than the brand.
+- **Motion:** only the sketch draws itself, once, and not when the system asks for reduced motion. Everything else moves in answer to the visitor.

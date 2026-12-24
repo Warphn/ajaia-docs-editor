@@ -4,9 +4,11 @@
 
 [![CI](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Warphn/dofa-docs/actions/workflows/ci.yml)
 
-![Writing in a document, dragging a sketch from the canvas onto the page, editing it there and opening the share dialog](docs/screenshots/demo.gif)
+![The landing page: a sketch draws itself on blueprint paper, is dragged into a document and joined by a figure from the library](docs/screenshots/landing.gif)
 
-**[Open the live demo](https://dofa-docs.onrender.com)** and sign in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up. The accounts are public, so the examples are restored about once a day.
+**[Open the live demo](https://dofa-docs.onrender.com)**: the first page is a working board, no account needed. Then come in with one click as Alice, Bob or Carol. It runs on a free plan, so the first visit after a quiet period takes about a minute to wake up. The accounts are public, so the examples are restored about once a day.
+
+![Writing in a document, dragging a sketch from the canvas onto the page, editing it there and opening the share dialog](docs/screenshots/demo.gif)
 
 ![Two people editing the same document side by side, each seeing the other's cursor, text and drawing as they happen](docs/screenshots/live-editing.gif)
 
@@ -47,7 +49,7 @@ Requires Node.js 20 or later. There is no database to install: an embedded Postg
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on http://localhost:3000
-npm test         # 575 tests, API and web
+npm test         # 601 tests, API and web
 ```
 
 Demo accounts are `alice@example.com`, `bob@example.com` and `carol@example.com`, all with password `demo1234`. To try live editing, sign in as two people in different browsers and open a document shared between them, such as **Welcome to Dofa** (Alice and Bob).

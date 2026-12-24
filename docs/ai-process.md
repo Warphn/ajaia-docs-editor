@@ -128,3 +128,9 @@ The agent answered with a plan: stack, data model, API, order of work, two open 
 - **The request was a nicer line; the answer was real pages.** A thicker line would still have crossed the text. The first answer to page breaks (decision 15) had ruled out separate sheets as too much work; decorations made them possible without a second editor.
 - **Screen and paper were compared, not looked at:** a script wrote random documents (headings, nested lists, quotes, code, drawings), exported each to PDF and compared the text of every page. The hand-made document had passed; the random ones showed that a heading at the start of a quote moved the page by 31 px on paper and not on screen. After the fix, 24 documents with 174 pages were identical.
 - **Part of the first failures were the script's own:** two copies of it were writing the same PDF file. They were separated and run again before any of the app's code was changed.
+
+## Visual identity notes
+
+- **Shown before published:** the product owner asked for a site with personality, without excess. The agent proposed a direction in words, built only the landing page and the sign-in on a branch, and the look was approved there before anything else changed.
+- **Playing with it found what reading had not:** a script used the landing page like a visitor. Pulling one shape out of the page dragged its arrows along, stretched across the screen. Arrows now stay on their side, with a test.
+- **A new page exposed an old bug:** next to a large headline, a tiny diagram was impossible to miss. Every Mermaid diagram in the app had been limited to 300 pixels, the browser's default size for an SVG.

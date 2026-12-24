@@ -60,6 +60,7 @@ Creating, importing, sharing and deleting are ordinary HTTP requests. The ones t
 | Live editing, server | `apps/api/src/modules/collaboration/` | Connections and access, content guard, loading and storing |
 | Live editing, browser | `apps/web/src/live/` | Connection, shared canvas and title, undo, presence |
 | Canvas around the page | `apps/web/src/canvas/` | Viewport, page position, controls |
+| Landing page | `apps/web/src/landing/` | Live pieces built on the drawing engine, page flow and diagrams |
 | Drawings in the document | `apps/web/src/editor/drawing/` | TipTap block, moves to and from the canvas |
 | Drawing contract | `apps/api/src/modules/canvas/drawing.schemas.ts` | Validates canvas scenes and drawing blocks |
 | File import | `apps/api/src/modules/imports/` | marked (.md), mammoth (.docx), escaped text |
