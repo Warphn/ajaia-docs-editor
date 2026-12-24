@@ -47,11 +47,16 @@ const STROKE_WIDTHS = [
 ];
 
 /** Drawing tools, next to the text formatting. */
-export function DrawingToolButtons({ tools }: { tools: DrawingTools }) {
+export function DrawingToolButtons({ tools, offers = () => true, libraryOpensUp = false }: {
+  tools: DrawingTools;
+  /** Surfaces that cannot use every tool leave some out. */
+  offers?: (tool: BasicDrawingTool) => boolean;
+  libraryOpensUp?: boolean;
+}) {
   const { tool: activeTool } = useDrawingToolsState(tools);
   return (
     <div role="group" aria-label="Drawing tools" className="flex items-center gap-0.5">
-      {DRAWING_TOOLS.map((tool) => (
+      {DRAWING_TOOLS.filter(offers).map((tool) => (
         <ToolbarButton
           key={tool}
           icon={TOOL_BUTTONS[tool].icon}
@@ -60,7 +65,7 @@ export function DrawingToolButtons({ tools }: { tools: DrawingTools }) {
           onClick={() => tools.selectTool(tool)}
         />
       ))}
-      <FigureLibrary tools={tools} />
+      <FigureLibrary tools={tools} opensUp={libraryOpensUp} />
     </div>
   );
 }

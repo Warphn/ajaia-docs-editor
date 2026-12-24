@@ -1,34 +1,9 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Pencil } from 'lucide-react';
-import { ElementView } from '../../drawing/ElementView';
-import { describeDrawing } from '../../drawing/model/describe-drawing';
-import { combinedBounds } from '../../drawing/model/geometry';
 import type { DrawingElement } from '../../drawing/model/types';
+import { StaticDrawing } from '../../drawing/StaticDrawing';
 import { useDrawingBlocks } from './drawing-blocks-context';
-import { ORIGIN_MARKER_SIZE } from './drawing-frame';
-import { DrawingBlockEditor, DRAWING_PADDING } from './DrawingBlockEditor';
-
-/** The drawing as readers see it. The viewBox makes it shrink with the page, on phones and in print. */
-export function StaticDrawing({ elements }: { elements: readonly DrawingElement[] }) {
-  const bounds = combinedBounds(elements) ?? { x: 0, y: 0, width: 0, height: 0 };
-  const width = bounds.width + 2 * DRAWING_PADDING;
-  const height = bounds.height + 2 * DRAWING_PADDING;
-  return (
-    <svg
-      role="img"
-      aria-label={describeDrawing(elements)}
-      width={width}
-      height={height}
-      viewBox={`${bounds.x - DRAWING_PADDING} ${bounds.y - DRAWING_PADDING} ${width} ${height}`}
-      className="drawing-static"
-    >
-      <rect data-drawing-origin width={ORIGIN_MARKER_SIZE} height={ORIGIN_MARKER_SIZE} fill="none" />
-      {elements.map((element) => (
-        <ElementView key={element.id} element={element} />
-      ))}
-    </svg>
-  );
-}
+import { DrawingBlockEditor } from './DrawingBlockEditor';
 
 export function DrawingBlockView({ node, editor, getPos, selected }: NodeViewProps) {
   const blocks = useDrawingBlocks();

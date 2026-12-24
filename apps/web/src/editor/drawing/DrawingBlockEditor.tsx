@@ -3,15 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DrawingTextEditor } from '../../drawing/DrawingTextEditor';
 import { combinedBounds } from '../../drawing/model/geometry';
 import type { Bounds, DrawingElement } from '../../drawing/model/types';
+import { DRAWING_PADDING, ORIGIN_MARKER_SIZE } from '../../drawing/StaticDrawing';
 import { ElementsLayer, InteractionLayer } from '../../drawing/SurfaceLayers';
 import { useDrawingSurface } from '../../drawing/use-drawing-surface';
 import { PAGE_CONTENT_WIDTH_PX } from '../page-format';
 import { commitDrawing, findDrawing } from './document-drawings';
 import type { DrawingBlocks } from './drawing-blocks-context';
-import { clientToDrawing, drawingFrameIn, ORIGIN_MARKER_SIZE } from './drawing-frame';
+import { clientToDrawing, drawingFrameIn } from './drawing-frame';
 
-/** Space around the drawing inside its block, in drawing units. */
-export const DRAWING_PADDING = 12;
 const NO_BOUNDS: Bounds = { x: 0, y: 0, width: 0, height: 0 };
 
 interface DrawingBlockEditorProps {

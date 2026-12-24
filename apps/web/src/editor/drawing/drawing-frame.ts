@@ -1,7 +1,5 @@
 import type { Point } from '../../drawing/model/types';
-
-/** Side, in drawing units, of the invisible square that marks a drawing's origin and scale on screen. */
-export const ORIGIN_MARKER_SIZE = 100;
+import { ORIGIN_MARKER_SIZE } from '../../drawing/StaticDrawing';
 
 /** Where a drawing's coordinates start on screen, and how large its unit is. */
 export interface DrawingFrame {

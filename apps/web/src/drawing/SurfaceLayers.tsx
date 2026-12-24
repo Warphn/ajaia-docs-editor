@@ -25,9 +25,14 @@ const HANDLE_CURSORS: Record<ResizeHandle, string> = {
 };
 
 /** The elements at rest. Those being dragged move to the top layer for the duration of the gesture. */
-export function ElementsLayer({ surface, elements }: { surface: DrawingSurface; elements: readonly DrawingElement[] }) {
+export function ElementsLayer({ surface, elements, shows = () => true }: {
+  surface: DrawingSurface;
+  elements: readonly DrawingElement[];
+  /** Which elements this layer has, for surfaces that split them in several. */
+  shows?: (element: DrawingElement) => boolean;
+}) {
   const { interaction, editedText } = surface;
-  const visibleElements = interaction.preview ?? elements;
+  const visibleElements = (interaction.preview ?? elements).filter(shows);
   return (
     <svg className="drawing-layer" aria-hidden="true">
       {visibleElements.map(

@@ -23,7 +23,7 @@ function FigureThumbnail({ figure }: { figure: FigureType }) {
 }
 
 /** Ready-made figures for software diagrams: click one and then the canvas, or drag it to its place. */
-export function FigureLibrary({ tools }: { tools: DrawingTools }) {
+export function FigureLibrary({ tools, opensUp = false }: { tools: DrawingTools; opensUp?: boolean }) {
   const { tool } = useDrawingToolsState(tools);
   const [isOpen, setIsOpen] = useState(false);
   const [isDraggingOut, setIsDraggingOut] = useState(false);
@@ -89,7 +89,8 @@ export function FigureLibrary({ tools }: { tools: DrawingTools }) {
           aria-label="Figure library"
           // Stays in the page while dragging: touch gestures end when the pressed element is removed.
           className={
-            'print-hidden absolute left-0 top-full z-20 mt-2 w-88 rounded-lg border border-line bg-sheet p-3 shadow-lg ' +
+            'print-hidden absolute left-0 z-20 w-88 rounded-lg border border-line bg-sheet p-3 shadow-lg ' +
+            (opensUp ? 'bottom-full mb-2 ' : 'top-full mt-2 ') +
             (isDraggingOut ? 'invisible' : '')
           }
         >
