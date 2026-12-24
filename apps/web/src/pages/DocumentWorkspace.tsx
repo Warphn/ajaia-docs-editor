@@ -16,8 +16,8 @@ import { createDrawingTools } from '../drawing/drawing-tools';
 import { createEditorExtensions } from '../editor/editor-extensions';
 import { EditorToolbar } from '../editor/EditorToolbar';
 import { downloadMarkdown } from '../editor/export-markdown';
-import { PAGE_CONTENT_HEIGHT_MM, PAGE_FORMAT_MM } from '../editor/page-format';
-import { PageBreakGuides, usePageCount } from '../editor/PageBreakGuides';
+import { DocumentSheet } from '../editor/pagination/DocumentSheet';
+import { Pagination } from '../editor/pagination/pagination-extension';
 import { documentKeys } from '../hooks/use-documents';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { livePartsOf } from '../live/live-document';
@@ -56,6 +56,7 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
   const editor = useEditor({
     extensions: [
       ...createEditorExtensions(),
+      Pagination,
       createSharedContentExtension(livePartsOf(session.liveDocument).content, session.undoManager),
       createPresenceExtension(session.provider, ownUserId),
     ],
@@ -93,8 +94,6 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
     return () => window.removeEventListener('keydown', ignoreSaveShortcut);
   }, []);
 
-  const pageCount = usePageCount(isCanvasLayout ? editor : null);
-
   function printPage() {
     printDocument(session.pageDetails.getTitle().trim() || FALLBACK_TITLE);
   }
@@ -111,17 +110,11 @@ export function DocumentWorkspace({ document, session, state, ownUserId }: Docum
     </p>
   );
 
-  // Canvas layout: an exact A4 sheet with page-break guides. Small screens: a fluid sheet.
+  // Canvas layout: exact A4 sheets. Small screens: a fluid sheet.
   const pageSheet = isCanvasLayout ? (
     <>
       {viewOnlyNotice}
-      <article
-        className="print-page document-sheet rounded-sm border border-line bg-sheet shadow-[0_1px_3px_rgba(27,34,48,0.08)]"
-        style={{ minHeight: `${2 * PAGE_FORMAT_MM.margin + pageCount * PAGE_CONTENT_HEIGHT_MM}mm` }}
-      >
-        <EditorContent editor={editor} />
-        <PageBreakGuides pageCount={pageCount} />
-      </article>
+      {editor && <DocumentSheet editor={editor} />}
     </>
   ) : (
     <div className="mx-auto max-w-204">

@@ -251,6 +251,11 @@
   margin: 1em auto;
 }
 
+/* Its margin would leave the quote or list and move the start of a page, on screen and on paper. */
+.document-content :is(blockquote, li) > :first-child {
+  margin-top: 0;
+}
+
 .document-content img.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -421,23 +426,64 @@
   min-height: 247mm;
 }
 
-.page-break-guide {
+/*
+ * Page breaks. The document is one flow of text: what starts a page is pushed down to it, over the
+ * margins of both sheets and the space between them (see editor/pagination).
+ */
+@media screen {
+  .document-sheet:not([data-measuring]) .page-start {
+    margin-top: var(--page-start-margin) !important;
+  }
+}
+
+.page-break-in-text {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.document-sheet[data-measuring] .page-break-in-text {
+  display: none;
+}
+
+.sheet-gap {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px dashed var(--color-line-strong);
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  /* Hides the borders of quotes and code that continue on the next page; leaves room for outlines. */
+  background: var(--color-sheet) padding-box;
+  border-block: 4px solid transparent;
   pointer-events: none;
 }
 
-.page-break-guide span {
+/* Something taller than a page goes on here: nothing may cover it. */
+.sheet-gap[data-crossed] {
+  z-index: 0;
+  background: none;
+}
+
+.sheet-gap-space {
   position: absolute;
-  right: 8px;
-  top: -9px;
-  padding: 0 6px;
-  background: var(--color-sheet);
-  color: var(--color-ink-faint);
+  /* Wider than the sheet, to go over its side borders and its shadow. */
+  inset-inline: -6px;
+  background: var(--color-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-muted);
   font-size: 11px;
-  line-height: 18px;
+}
+
+.sheet-gap-space::before {
+  content: "";
+  position: absolute;
+  inset: 0 5px;
+  border-block: 1px solid var(--color-line);
+  box-shadow: inset 0 3px 3px -2px rgb(27 34 48 / 0.12);
 }
 
 /*
@@ -457,6 +503,8 @@
   position: absolute;
   bottom: 100%;
   left: -2px;
+  /* Over the margins between two pages. */
+  z-index: 2;
   padding: 1px 6px;
   border-radius: 4px 4px 4px 0;
   background: var(--person-color);
@@ -520,7 +568,8 @@
     max-width: none !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 25mm !important;
+    /* One millimeter to spare: a rounding difference must not push the last line to a page of its own. */
+    padding: 25mm 25mm 24mm !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -530,6 +579,17 @@
 
   .print-page .ProseMirror {
     min-height: 0 !important;
+  }
+
+  /* The sheets on screen decide where each printed page starts. */
+  .document-sheet .page-start {
+    margin-top: 0 !important;
+    break-before: page;
+  }
+
+  .document-sheet .page-break-in-text {
+    height: 0 !important;
+    break-after: page;
   }
 
   .document-content img,

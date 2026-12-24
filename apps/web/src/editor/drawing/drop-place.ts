@@ -24,6 +24,9 @@ interface MeasuredBlock {
   drawingId: string | null;
 }
 
+/** In screen pixels; larger than the space between any two blocks of a page. */
+const MAX_DISTANCE_TO_NEXT_BLOCK = 24;
+
 function measureBlocks(editor: Editor): MeasuredBlock[] {
   const blocks: MeasuredBlock[] = [];
   editor.state.doc.forEach((node, position) => {
@@ -61,7 +64,9 @@ export function findDropPlace(
   const blockIndex = nextIndex === -1 ? blocks.length : nextIndex;
   const previousBottom = blocks[blockIndex - 1]?.bounds.bottom;
   const nextTop = blocks[blockIndex]?.bounds.top;
-  const top = ((previousBottom ?? nextTop ?? clientY) + (nextTop ?? previousBottom ?? clientY)) / 2;
+  const middle = ((previousBottom ?? nextTop ?? clientY) + (nextTop ?? previousBottom ?? clientY)) / 2;
+  // Between two pages, the line goes to the top of the next one instead of the space between the sheets.
+  const top = Math.max(middle, (nextTop ?? middle) - MAX_DISTANCE_TO_NEXT_BLOCK);
   const { left, width } = editor.view.dom.getBoundingClientRect();
   return {
     place: { drawingId: crypto.randomUUID(), blockIndex, isExistingDrawing: false },
