@@ -5,7 +5,7 @@ npm test            # all suites (API + web), from the repository root
 npm run typecheck   # strict TypeScript for both apps
 ```
 
-648 tests (170 API, 478 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
+654 tests (170 API, 484 web). No database or browser setup is needed: API integration tests run against an in-memory Postgres (PGlite).
 
 ## Strategy
 
@@ -55,7 +55,7 @@ Test where the risk is: access control, data integrity and simultaneous edits. U
 | Component (web) | [`ConfirmDialog.test.tsx`](../apps/web/src/components/ConfirmDialog.test.tsx) | Confirm runs the action, Cancel does not, buttons disabled with a pending label while the action runs, failure message shown |
 | Unit | [`document-preview.test.ts`](../apps/api/src/modules/documents/document-preview.test.ts) | The start of a document is cut between blocks and loses nothing; heavy parts and far drawings are left out |
 | Integration | [`document-preview.test.ts`](../apps/api/test/document-preview.test.ts) | Thumbnails follow the access rule: shared person 200, others 404, no session 401 |
-| Unit (web) | [`hero-board.test.ts`](../apps/web/src/landing/hero-board.test.ts), [`shared-caret.test.ts`](../apps/web/src/landing/shared-caret.test.ts), [`sheet-flow.test.ts`](../apps/web/src/landing/sheet-flow.test.ts) | Landing page: what is on the page and the room it takes, arrows stay on their side, the other person's cursor, lines per sheet |
+| Unit (web) | [`hero-board.test.ts`](../apps/web/src/landing/hero-board.test.ts), [`shared-caret.test.ts`](../apps/web/src/landing/shared-caret.test.ts), [`sheet-flow.test.ts`](../apps/web/src/landing/sheet-flow.test.ts) | Landing page: what is on the page and the room it takes, arrows find their shapes again, labels are never broken, the other person's cursor, lines per sheet |
 | Unit (web) | [`preview-frame.test.ts`](../apps/web/src/documents/preview-frame.test.ts), [`matches-title.test.ts`](../apps/web/src/documents/matches-title.test.ts) | What a thumbnail shows; search by words, without accents |
 | Component (web) | [`PreviewContent.test.tsx`](../apps/web/src/documents/PreviewContent.test.tsx) | Stored HTML becomes elements; unknown tags, scripts and remote images are dropped |
 | Component (web) | [`DocumentsPage.test.tsx`](../apps/web/src/pages/DocumentsPage.test.tsx), [`LoginPage.test.tsx`](../apps/web/src/pages/LoginPage.test.tsx), [`AccountMenu.test.tsx`](../apps/web/src/components/AccountMenu.test.tsx) | Places, search, template into a team, delete asks first; one-click sign-in and return to the requested page; theme and sign out |
