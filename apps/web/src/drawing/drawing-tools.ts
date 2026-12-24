@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { DEFAULT_STYLE } from './model/create-element';
-import type { DrawingStyle } from './model/types';
+import type { DrawingStyle, FigureType } from './model/types';
 
 export const DRAWING_TOOLS = [
   'select',
@@ -14,9 +14,11 @@ export const DRAWING_TOOLS = [
   'text',
   'eraser',
 ] as const;
-export type DrawingTool = (typeof DRAWING_TOOLS)[number];
+export type BasicDrawingTool = (typeof DRAWING_TOOLS)[number];
+/** Figures are picked in the library instead of having a button and a shortcut each. */
+export type DrawingTool = BasicDrawingTool | FigureType;
 
-export const TOOL_SHORTCUTS: Record<DrawingTool, string> = {
+export const TOOL_SHORTCUTS: Record<BasicDrawingTool, string> = {
   select: 'V',
   hand: 'H',
   rectangle: 'R',
@@ -29,7 +31,7 @@ export const TOOL_SHORTCUTS: Record<DrawingTool, string> = {
   eraser: 'E',
 };
 
-export function toolForKey(key: string): DrawingTool | undefined {
+export function toolForKey(key: string): BasicDrawingTool | undefined {
   return DRAWING_TOOLS.find((tool) => TOOL_SHORTCUTS[tool] === key.toUpperCase());
 }
 
@@ -39,17 +41,29 @@ export interface DrawingToolsState {
   style: DrawingStyle;
   /** Style of the selected elements, while there is a selection. */
   selectionStyle: DrawingStyle | null;
+  /** Whether the font means something for the selection. */
+  doesSelectionHoldText: boolean;
   /** Surface (canvas or document block) that holds the current selection. */
   selectionOwner: string | null;
 }
 
 type StyleListener = (change: Partial<DrawingStyle>) => void;
+/** Where a pointer is and which one it is; a React or a browser event. */
+export type PointerPress = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+type FigureDragListener = (figure: FigureType, press: PointerPress) => void;
 
 /** Active tool and style, shared by the toolbar, the canvas and the drawings inside the document. */
 export function createDrawingTools() {
-  let state: DrawingToolsState = { tool: 'select', style: DEFAULT_STYLE, selectionStyle: null, selectionOwner: null };
+  let state: DrawingToolsState = {
+    tool: 'select',
+    style: DEFAULT_STYLE,
+    selectionStyle: null,
+    doesSelectionHoldText: false,
+    selectionOwner: null,
+  };
   const listeners = new Set<() => void>();
   const styleListeners = new Set<StyleListener>();
+  const figureDragListeners = new Set<FigureDragListener>();
 
   function setState(change: Partial<DrawingToolsState>) {
     state = { ...state, ...change };
@@ -80,13 +94,21 @@ export function createDrawingTools() {
       return () => void styleListeners.delete(listener);
     },
     /** A surface selected something: the toolbar shows that style, and other surfaces deselect. */
-    claimSelection(owner: string, selectionStyle: DrawingStyle) {
-      setState({ selectionOwner: owner, selectionStyle });
+    claimSelection(owner: string, selectionStyle: DrawingStyle, doesSelectionHoldText: boolean) {
+      setState({ selectionOwner: owner, selectionStyle, doesSelectionHoldText });
     },
     releaseSelection(owner: string) {
       if (state.selectionOwner === owner) {
-        setState({ selectionOwner: null, selectionStyle: null });
+        setState({ selectionOwner: null, selectionStyle: null, doesSelectionHoldText: false });
       }
+    },
+    /** A figure is being dragged out of the library: the canvas follows the pointer from here. */
+    startFigureDrag(figure: FigureType, press: PointerPress) {
+      figureDragListeners.forEach((notify) => notify(figure, press));
+    },
+    onFigureDragStarted(listener: FigureDragListener) {
+      figureDragListeners.add(listener);
+      return () => void figureDragListeners.delete(listener);
     },
   };
 }

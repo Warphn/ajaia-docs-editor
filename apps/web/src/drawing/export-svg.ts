@@ -1,9 +1,10 @@
 import latinFontUrl from './fonts/excalifont-latin.woff2';
+import { fontFamilyOf, fontOf } from './model/fonts';
 import { combinedBounds } from './model/geometry';
 import { exportColor } from './model/palette';
 import { cachedShapePaths, dashPattern } from './model/shape-paths';
-import { DRAWING_FONT_FAMILY, placeText } from './model/text-layout';
-import { isShape, type DrawingElement } from './model/types';
+import { placeText } from './model/text-layout';
+import { holdsText, isShape, type DrawingElement } from './model/types';
 
 const EXPORT_PADDING = 16;
 
@@ -37,7 +38,7 @@ function textMarkup(element: DrawingElement): string {
   const spans = lines
     .map((line, lineIndex) => `<tspan x="${x}" y="${firstBaseline + lineIndex * lineHeight}">${escapeXml(line)}</tspan>`)
     .join('');
-  return `<text font-family="${escapeXml(DRAWING_FONT_FAMILY)}" font-size="${element.fontSize}" text-anchor="${anchor}" fill="${color}" xml:space="preserve">${spans}</text>`;
+  return `<text font-family="${escapeXml(fontFamilyOf(element))}" font-size="${element.fontSize}" text-anchor="${anchor}" fill="${color}" xml:space="preserve">${spans}</text>`;
 }
 
 function elementMarkup(element: DrawingElement): string {
@@ -86,7 +87,8 @@ async function loadFontDataUrl(): Promise<string | null> {
 }
 
 export async function drawingToDataUrl(elements: readonly DrawingElement[]): Promise<string> {
-  const hasText = elements.some((element) => element.type === 'text' || (isShape(element) && element.label !== ''));
-  const svg = drawingToSvg(elements, hasText ? await loadFontDataUrl() : null);
+  // Only the handwriting travels with the file: the other fonts have close substitutes on every computer.
+  const isHandwritten = elements.some((element) => holdsText(element) && fontOf(element) === 'hand');
+  const svg = drawingToSvg(elements, isHandwritten ? await loadFontDataUrl() : null);
   return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(svg))}`;
 }

@@ -1,35 +1,39 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { FONTS } from './model/fonts';
+import type { DrawingFont } from './model/types';
 
-let isFontReady = false;
+const readyFonts = new Set<DrawingFont>();
+const loadingFonts = new Map<DrawingFont, Promise<void>>();
 const listeners = new Set<() => void>();
 
-let fontLoading: Promise<void> | null = null;
-
-async function loadFont() {
+async function loadFont(font: DrawingFont) {
   try {
-    await document.fonts.load('20px Excalifont');
+    await document.fonts.load(`20px ${FONTS[font].family}`);
   } catch {
     // Without the font file, drawings stay readable in the fallback family.
   }
-  isFontReady = true;
+  readyFonts.add(font);
   listeners.forEach((notify) => notify());
 }
 
-/** Resolves when texts can be measured with the drawing font. */
-export function whenDrawingFontIsReady(): Promise<void> {
-  fontLoading ??= loadFont();
-  return fontLoading;
+/** Resolves when texts can be measured with this font. */
+export function whenDrawingFontIsReady(font: DrawingFont = 'hand'): Promise<void> {
+  const loading = loadingFonts.get(font) ?? loadFont(font);
+  loadingFonts.set(font, loading);
+  return loading;
 }
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0 && !isFontReady && typeof document !== 'undefined' && 'fonts' in document) {
-    void whenDrawingFontIsReady();
-  }
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
 
-/** Re-renders wrapped texts once the drawing font arrives: line breaks depend on its glyph widths. */
-export function useDrawingFont(): boolean {
-  return useSyncExternalStore(subscribe, () => isFontReady);
+/** Re-renders wrapped texts once their font arrives: line breaks depend on its glyph widths. */
+export function useDrawingFont(font: DrawingFont): boolean {
+  useEffect(() => {
+    if ('fonts' in document) {
+      void whenDrawingFontIsReady(font);
+    }
+  }, [font]);
+  return useSyncExternalStore(subscribe, () => readyFonts.has(font));
 }

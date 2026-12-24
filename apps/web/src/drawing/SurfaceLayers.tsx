@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ElementView } from './ElementView';
+import type { AlignmentGuide } from './model/align';
 import { combinedBounds, elementBounds } from './model/geometry';
 import { ALL_HANDLES, CORNER_HANDLES, keepsProportions, type ResizeHandle } from './model/transform';
 import { isLine, type Bounds, type DrawingElement, type LineElement } from './model/types';
@@ -9,6 +10,8 @@ import type { DrawingSurface, LineEnd } from './use-drawing-surface';
 const HANDLE_SIZE = 9;
 const HANDLE_TOUCH_SIZE = 20;
 const SELECTION_MARGIN = 5;
+/** How far a guide goes past the elements it connects. */
+const GUIDE_OVERHANG = 10;
 
 const HANDLE_CURSORS: Record<ResizeHandle, string> = {
   nw: 'nwse-resize',
@@ -97,6 +100,14 @@ function BoxOutline({ bounds, scale, margin = 0, isDashed = false }: {
   );
 }
 
+function GuideLine({ guide, scale }: { guide: AlignmentGuide; scale: number }) {
+  const { axis, position } = guide;
+  const start = guide.start - GUIDE_OVERHANG / scale;
+  const end = guide.end + GUIDE_OVERHANG / scale;
+  const line = axis === 'x' ? { x1: position, x2: position, y1: start, y2: end } : { x1: start, x2: end, y1: position, y2: position };
+  return <line {...line} data-alignment-guide={axis} className="drawing-guide" strokeWidth={1.25 / scale} />;
+}
+
 function LineEndHandles({ line, scale, surface }: { line: LineElement; scale: number; surface: DrawingSurface }) {
   const lineEnds: [LineEnd, readonly [number, number]][] = [
     ['start', line.points[0]!],
@@ -170,7 +181,7 @@ export function InteractionLayer({ surface, elements, scale }: {
   scale: number;
 }) {
   const { interaction, dragLayerRef } = surface;
-  const { movingIds, draft, marquee, bindingTargetId } = interaction;
+  const { movingIds, draft, marquee, bindingTargetId, guides } = interaction;
   const visibleElements = interaction.preview ?? elements;
   // From the untouched elements: the layer itself carries the movement.
   const movingElements = useMemo(
@@ -200,6 +211,9 @@ export function InteractionLayer({ surface, elements, scale }: {
             strokeWidth={1 / scale}
           />
         )}
+        {guides.map((guide) => (
+          <GuideLine key={`${guide.axis}${guide.position}`} guide={guide} scale={scale} />
+        ))}
         {!movingIds && <SelectionView surface={surface} elements={visibleElements} scale={scale} />}
       </svg>
     </>

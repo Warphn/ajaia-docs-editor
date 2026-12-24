@@ -164,5 +164,22 @@
     "dashed": false,
     "seed": 1,
     "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+  },
+  {
+    "id": "example-figure",
+    "type": "database",
+    "x": 480,
+    "y": 0,
+    "width": 130,
+    "height": 120,
+    "angle": 0,
+    "stroke": "blue",
+    "fill": "blue",
+    "strokeWidth": 2,
+    "dashed": false,
+    "seed": 1,
+    "label": "Orders",
+    "font": "plex",
+    "fontSize": 16
   }
 ]

@@ -55,7 +55,7 @@ export function outlinePointTowards(element: DrawingElement, target: Point): Poi
   const horizontalRatio = Math.abs(deltaX) / (element.width / 2 || 1);
   const verticalRatio = Math.abs(deltaY) / (element.height / 2 || 1);
   let reach = Math.max(horizontalRatio, verticalRatio);
-  if (element.type === 'ellipse') {
+  if (element.type === 'ellipse' || element.type === 'cloud') {
     reach = Math.hypot(horizontalRatio, verticalRatio);
   } else if (element.type === 'diamond') {
     reach = horizontalRatio + verticalRatio;

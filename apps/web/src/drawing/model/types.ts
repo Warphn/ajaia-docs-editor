@@ -9,6 +9,34 @@ export const DRAWING_COLORS = ['ink', 'red', 'orange', 'yellow', 'green', 'blue'
 export type DrawingColor = (typeof DRAWING_COLORS)[number];
 export type PaintColor = DrawingColor | 'none';
 
+/** Stored by name; each app decides which font file or family that is (fonts.ts). */
+export const DRAWING_FONTS = ['hand', 'plex', 'arial', 'times', 'georgia', 'roboto', 'courier'] as const;
+export type DrawingFont = (typeof DRAWING_FONTS)[number];
+
+/** Pictures of the library (figures.ts): shapes with a label, like the basic ones. */
+export const FIGURE_TYPES = [
+  'person',
+  'browser',
+  'phone',
+  'terminal',
+  'server',
+  'service',
+  'component',
+  'container',
+  'database',
+  'queue',
+  'bucket',
+  'cloud',
+  'document',
+  'folder',
+  'message',
+  'lock',
+] as const;
+export type FigureType = (typeof FIGURE_TYPES)[number];
+
+export const SHAPE_TYPES = ['rectangle', 'diamond', 'ellipse', ...FIGURE_TYPES] as const;
+export type ShapeType = (typeof SHAPE_TYPES)[number];
+
 export interface Point {
   x: number;
   y: number;
@@ -38,11 +66,16 @@ interface ElementBase extends Bounds {
   seed: number;
 }
 
-export interface ShapeElement extends ElementBase {
-  type: 'rectangle' | 'diamond' | 'ellipse';
+export interface TextFormat {
+  /** Missing in drawings made before fonts could be chosen: those are handwritten. */
+  font?: DrawingFont;
+  fontSize: number;
+}
+
+export interface ShapeElement extends ElementBase, TextFormat {
+  type: ShapeType;
   /** Text centered inside the shape; empty when there is none. */
   label: string;
-  fontSize: number;
 }
 
 export interface LineElement extends ElementBase {
@@ -58,10 +91,9 @@ export interface PencilElement extends ElementBase {
   points: readonly PencilPoint[];
 }
 
-export interface TextElement extends ElementBase {
+export interface TextElement extends ElementBase, TextFormat {
   type: 'text';
   text: string;
-  fontSize: number;
 }
 
 /** Only comes from drawings made before the native canvas. */
@@ -89,10 +121,23 @@ export interface DrawingStyle {
   fill: PaintColor;
   strokeWidth: number;
   dashed: boolean;
+  font: DrawingFont;
+  fontSize: number;
+}
+
+const SHAPE_TYPE_NAMES: ReadonlySet<string> = new Set(SHAPE_TYPES);
+
+export function isShapeType(type: string): type is ShapeType {
+  return SHAPE_TYPE_NAMES.has(type);
 }
 
 export function isShape(element: DrawingElement): element is ShapeElement {
-  return element.type === 'rectangle' || element.type === 'diamond' || element.type === 'ellipse';
+  return isShapeType(element.type);
+}
+
+/** Elements whose font can be changed, whether or not they have a text yet. */
+export function holdsText(element: DrawingElement): element is ShapeElement | TextElement {
+  return element.type === 'text' || isShape(element);
 }
 
 export function isLine(element: DrawingElement): element is LineElement {

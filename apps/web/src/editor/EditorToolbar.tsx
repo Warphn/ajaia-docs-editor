@@ -58,7 +58,7 @@ function DrawingAwareControls({ editor, history, tools }: { editor: Editor; hist
       <DrawingToolButtons tools={tools} />
       <Divider />
       {activeStyle ? (
-        <DrawingStyleControls tools={tools} style={activeStyle} />
+        <DrawingStyleControls tools={tools} active={activeStyle} />
       ) : (
         <TextControls editor={editor} history={history} />
       )}

@@ -1,8 +1,9 @@
 import { boundsFromPoints, boundsBetween, roundCoordinate } from './geometry';
 import { DEFAULT_FONT_SIZE, measureTextBlock } from './text-layout';
-import { withAbsolutePoints } from './transform';
+import { growToFitLabel, withAbsolutePoints } from './transform';
 import {
   isLine,
+  isShape,
   type DrawingElement,
   type DrawingStyle,
   type LineElement,
@@ -10,22 +11,30 @@ import {
   type PencilPoint,
   type Point,
   type ShapeElement,
+  type ShapeType,
   type TextElement,
 } from './types';
 
-export const DEFAULT_STYLE: DrawingStyle = { stroke: 'ink', fill: 'none', strokeWidth: 2, dashed: false };
-export const DEFAULT_LABEL_FONT_SIZE = 18;
+export const DEFAULT_STYLE: DrawingStyle = {
+  stroke: 'ink',
+  fill: 'none',
+  strokeWidth: 2,
+  dashed: false,
+  font: 'hand',
+  fontSize: DEFAULT_FONT_SIZE,
+};
 const MAX_SEED = 2 ** 31 - 1;
 const PENCIL_SIMPLIFICATION = 0.35;
 
 const createSeed = () => Math.floor(Math.random() * MAX_SEED) + 1;
 
-function createBase(style: DrawingStyle) {
-  return { id: crypto.randomUUID(), angle: 0, ...style, seed: createSeed() };
+function createBase({ stroke, fill, strokeWidth, dashed }: DrawingStyle) {
+  return { id: crypto.randomUUID(), angle: 0, stroke, fill, strokeWidth, dashed, seed: createSeed() };
 }
 
-export function createShape(type: ShapeElement['type'], start: Point, end: Point, style: DrawingStyle): ShapeElement {
-  return { ...createBase(style), type, ...boundsBetween(start, end), label: '', fontSize: DEFAULT_LABEL_FONT_SIZE };
+export function createShape(type: ShapeType, start: Point, end: Point, style: DrawingStyle): ShapeElement {
+  const { font, fontSize } = style;
+  return { ...createBase(style), type, ...boundsBetween(start, end), label: '', font, fontSize };
 }
 
 export function createLine(type: LineElement['type'], start: Point, end: Point, style: DrawingStyle): LineElement {
@@ -44,7 +53,8 @@ export function createLine(type: LineElement['type'], start: Point, end: Point, 
   return withAbsolutePoints(line, [start, end]);
 }
 
-export function createText(text: string, position: Point, style: DrawingStyle, fontSize = DEFAULT_FONT_SIZE): TextElement {
+export function createText(text: string, position: Point, style: DrawingStyle): TextElement {
+  const { font, fontSize } = style;
   return {
     ...createBase(style),
     type: 'text',
@@ -52,8 +62,9 @@ export function createText(text: string, position: Point, style: DrawingStyle, f
     dashed: false,
     x: roundCoordinate(position.x),
     y: roundCoordinate(position.y),
-    ...measureTextBlock(text, fontSize),
+    ...measureTextBlock(text, style),
     text,
+    font,
     fontSize,
   };
 }
@@ -129,13 +140,24 @@ export function duplicateElements(elements: readonly DrawingElement[]): DrawingE
   });
 }
 
-/** Applies a style change to elements. Fill is ignored where it has no meaning. */
-export function restyleElements(elements: readonly DrawingElement[], change: Partial<DrawingStyle>): DrawingElement[] {
-  return elements.map((element) => {
-    if (element.type === 'image') {
-      return element;
-    }
-    const isOpenStroke = isLine(element) || element.type === 'pencil' || element.type === 'text';
-    return { ...element, ...change, fill: isOpenStroke ? 'none' : (change.fill ?? element.fill) };
-  });
+/** The change without what has no meaning for this element: lines have no font, texts no background. */
+function changeFor(element: DrawingElement, change: Partial<DrawingStyle>): Partial<DrawingStyle> {
+  const { fill, font, fontSize, ...lineChange } = change;
+  const textChange = { ...(font && { font }), ...(fontSize && { fontSize }) };
+  if (isShape(element)) {
+    return { ...lineChange, ...textChange, ...(fill && { fill }) };
+  }
+  return element.type === 'text' ? { ...lineChange, ...textChange } : lineChange;
+}
+
+/** Applies a style change to an element. Texts get the size of their new font. */
+export function restyleElement(element: DrawingElement, change: Partial<DrawingStyle>): DrawingElement {
+  if (element.type === 'image') {
+    return element;
+  }
+  const restyled = { ...element, ...changeFor(element, change) } as DrawingElement;
+  if (restyled.type === 'text') {
+    return { ...restyled, ...measureTextBlock(restyled.text, restyled) };
+  }
+  return growToFitLabel(restyled);
 }

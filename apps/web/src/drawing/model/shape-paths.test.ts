@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import exampleElements from '../../../../../fixtures/drawing-elements.json';
-import { createLine, createPencil, createShape, createText, DEFAULT_STYLE, duplicateElements, restyleElements, simplifyStroke } from './create-element';
+import { createLine, createPencil, createShape, createText, DEFAULT_STYLE, duplicateElements, restyleElement, simplifyStroke } from './create-element';
+import { FIGURES } from './figures';
 import { parseDrawingElements } from './parse-elements';
 import { shapePaths } from './shape-paths';
 import { line, shape, text } from './test-elements';
-import type { DrawingElement, LineElement, PencilPoint } from './types';
+import { FIGURE_TYPES, type DrawingElement, type LineElement, type PencilPoint } from './types';
 
 describe('shapePaths', () => {
   it('draws the same wobble on every render', () => {
@@ -23,6 +24,19 @@ describe('shapePaths', () => {
 
   it.each(exampleElements)('produces finite coordinates for $type', (element) => {
     expect(shapePaths(element as unknown as DrawingElement).map(({ d }) => d).join(' ')).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it.each(FIGURE_TYPES)('draws the figure %s inside its box', (type) => {
+    const { width, height } = FIGURES[type].size;
+    const elements = [shape('usual', { type, width, height, fill: 'blue' }), shape('tiny', { type, width: 8, height: 8 })];
+    for (const element of elements) {
+      const path = shapePaths(element).map(({ d }) => d).join(' ');
+      expect(path).not.toMatch(/NaN|Infinity|undefined/);
+      const coordinates = [...path.replaceAll(/A [\d.]+ [\d.]+ \d \d \d/g, '').matchAll(/-?\d+(\.\d+)?/g)].map(([value]) => Number(value));
+      // The hand-drawn wobble goes a little over the edges.
+      expect(Math.max(...coordinates)).toBeLessThan(Math.max(element.width, element.height) + 12);
+      expect(Math.min(...coordinates)).toBeGreaterThan(-12);
+    }
   });
 
   it('survives a zero-length arrow', () => {
@@ -54,12 +68,35 @@ describe('creating elements', () => {
   });
 
   it('does not give a background to texts and lines', () => {
-    const restyled = restyleElements([shape('a'), text('b'), line('c')], { fill: 'blue', stroke: 'red' });
+    const change = { fill: 'blue', stroke: 'red' } as const;
+    const restyled = [shape('a'), text('b'), line('c')].map((element) => restyleElement(element, change));
     expect(restyled.map(({ fill, stroke }) => [fill, stroke])).toEqual([['blue', 'red'], ['none', 'red'], ['none', 'red']]);
   });
 
   it('sizes a text by its lines', () => {
-    expect(createText('a\nb', { x: 0, y: 0 }, DEFAULT_STYLE, 20).height).toBe(50);
+    expect(createText('a\nb', { x: 0, y: 0 }, { ...DEFAULT_STYLE, fontSize: 20 }).height).toBe(50);
+  });
+
+  it('writes with the chosen font and size', () => {
+    const style = { ...DEFAULT_STYLE, font: 'georgia', fontSize: 28 } as const;
+    expect(createShape('database', { x: 0, y: 0 }, { x: 90, y: 90 }, style)).toMatchObject({ font: 'georgia', fontSize: 28 });
+    expect(createText('note', { x: 0, y: 0 }, style)).toMatchObject({ font: 'georgia', fontSize: 28 });
+  });
+
+  it('adds no font to lines and freehand strokes, which the API would refuse', () => {
+    expect(createLine('arrow', { x: 0, y: 0 }, { x: 9, y: 9 }, DEFAULT_STYLE)).not.toHaveProperty('font');
+    expect(createPencil([[0, 0, 0.5]], DEFAULT_STYLE)).not.toHaveProperty('fontSize');
+    expect(restyleElement(line('a'), { font: 'arial', fontSize: 40, stroke: 'red' })).toEqual({ ...line('a'), stroke: 'red' });
+  });
+
+  it('gives a text the size of its new font size', () => {
+    expect(restyleElement(text('a'), { fontSize: 40 })).toMatchObject({ fontSize: 40, height: 50 });
+  });
+
+  it('makes a shape taller when its label no longer fits', () => {
+    const labelled = shape('a', { label: 'Order service' });
+    expect(restyleElement(labelled, { fontSize: 48 }).height).toBeGreaterThan(labelled.height);
+    expect(restyleElement(labelled, { fontSize: 12 }).height).toBe(labelled.height);
   });
 });
 
@@ -69,7 +106,7 @@ describe('parseDrawingElements', () => {
   });
 
   it('drops malformed elements and tolerates invalid JSON', () => {
-    const invalid = [{ ...shape('a'), stroke: '#ff0000' }, { ...shape('b'), x: null }, { type: 'script' }, null];
+    const invalid = [{ ...shape('a'), stroke: '#ff0000' }, { ...shape('b'), x: null }, { ...shape('c'), font: 'url(x)' }, { type: 'script' }, null];
     expect(parseDrawingElements(JSON.stringify([...invalid, shape('ok')]))).toEqual([shape('ok')]);
     expect(parseDrawingElements('{oops')).toEqual([]);
     expect(parseDrawingElements(null)).toEqual([]);

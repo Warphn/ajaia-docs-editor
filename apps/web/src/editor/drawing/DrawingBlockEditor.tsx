@@ -52,6 +52,7 @@ export function DrawingBlockEditor({ editor, drawingId, elements, blocks }: Draw
     redo: () => editor.commands.redo(),
     toSurfacePoint: (clientX, clientY) => clientToDrawing(clientX, clientY, frame()),
     getScale: () => frame().scale,
+    focus: () => containerRef.current?.focus({ preventScroll: true }),
     onExit: () => {
       blocks.editDrawing(null);
       editor.commands.focus(undefined, { scrollIntoView: false });

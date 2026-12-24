@@ -89,7 +89,7 @@ export function resizeElements(elements: readonly DrawingElement[], from: Bounds
     };
     if (element.type === 'text') {
       const fontSize = clampFontSize(element.fontSize * uniformScale);
-      return { ...element, ...placed, fontSize, ...measureTextBlock(element.text, fontSize) };
+      return { ...element, ...placed, fontSize, ...measureTextBlock(element.text, { ...element, fontSize }) };
     }
     if (isLine(element)) {
       const points = element.points.map(

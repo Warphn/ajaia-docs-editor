@@ -148,10 +148,11 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     toSurfacePoint: toCanvasPoint,
     getScale: () => viewportRef.current.zoom,
     placeNewElement,
-    onMoveOver: ({ clientX, clientY }) =>
-      setDropIndicator(
-        isOverPage(clientX, clientY) ? findDropPlace(editor, clientY, { canJoinDrawings: true }).indicator : null,
-      ),
+    onMoveOver: ({ clientX, clientY }) => {
+      const isOverDocument = isOverPage(clientX, clientY);
+      setDropIndicator(isOverDocument ? findDropPlace(editor, clientY, { canJoinDrawings: true }).indicator : null);
+      return isOverDocument;
+    },
     onMoveDrop: ({ clientX, clientY }, movedElements) => {
       if (!isOverPage(clientX, clientY)) {
         return false;
@@ -160,7 +161,17 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
       return true;
     },
     onMoveEnd: () => setDropIndicator(null),
+    isVisibleAt: ({ clientX, clientY }) =>
+      workspaceRef.current?.contains(document.elementFromPoint(clientX, clientY)) ?? false,
+    focus: () => workspaceRef.current?.focus({ preventScroll: true }),
   });
+
+  const startFigureDragRef = useRef(surface.startFigureDrag);
+  startFigureDragRef.current = surface.startFigureDrag;
+  useEffect(
+    () => tools.onFigureDragStarted((figure, press) => startFigureDragRef.current(figure, press)),
+    [tools],
+  );
 
   function startBlockDrag(event: React.PointerEvent, drawingId: string, onClick: () => void) {
     const frame = drawingFrameIn(event.currentTarget);

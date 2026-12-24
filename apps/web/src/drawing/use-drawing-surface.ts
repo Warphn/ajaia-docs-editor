@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { copyElements, pasteElements } from './drawing-clipboard';
-import { toolForKey, type DrawingTools } from './drawing-tools';
+import { toolForKey, type DrawingTools, type PointerPress } from './drawing-tools';
+import {
+  alignableBounds,
+  alignmentGuides,
+  alignmentOffset,
+  alignmentTargets,
+  type AlignmentGuide,
+  type MovedAnchors,
+} from './model/align';
 import { attachLine, bindingTargetsOf, isBindingPoint, updateAttachedLines } from './model/arrow-binding';
 import { constrainToAngle, constrainToSquare } from './model/constrain';
-import { createLine, createPencil, createShape, createText, duplicateElements, restyleElements } from './model/create-element';
-import { boundsBetween, combinedBounds, elementAtPoint, elementsInArea } from './model/geometry';
+import { fontOf } from './model/fonts';
+import { createLine, createPencil, createShape, createText, DEFAULT_STYLE, duplicateElements, restyleElement } from './model/create-element';
+import { defaultSizeOf } from './model/figures';
+import { boundsBetween, combinedBounds, elementAtPoint, elementBounds, elementsInArea } from './model/geometry';
 import { hasFollowingLines, moveElements } from './model/move';
 import { measureTextBlock } from './model/text-layout';
 import {
@@ -17,8 +27,10 @@ import {
   type ResizeHandle,
 } from './model/transform';
 import {
+  holdsText,
   isLine,
   isShape,
+  isShapeType,
   type Bounds,
   type DrawingElement,
   type DrawingStyle,
@@ -26,12 +38,14 @@ import {
   type PencilPoint,
   type Point,
   type ShapeElement,
+  type ShapeType,
   type TextElement,
 } from './model/types';
 import { isDragBeyondThreshold, trackPointer } from './pointer-gesture';
 
 export type LineEnd = 'start' | 'end';
 type ScreenPoint = { clientX: number; clientY: number };
+type ModifierKeys = Pick<PointerEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 type EditableElement = ShapeElement | TextElement;
 
 export interface DrawingSurfaceOptions {
@@ -51,10 +65,15 @@ export interface DrawingSurfaceOptions {
   onExit?: () => void;
   /** Gives the surface's owner the chance to put a new element somewhere else (canvas → document). */
   placeNewElement?: (element: DrawingElement) => boolean;
-  onMoveOver?: (point: ScreenPoint) => void;
+  /** Returns whether the owner would take the elements if they were released here. */
+  onMoveOver?: (point: ScreenPoint) => boolean;
   /** Called when moved elements are released. Returning true means the owner took them. */
   onMoveDrop?: (point: ScreenPoint, movedElements: readonly DrawingElement[]) => boolean;
   onMoveEnd?: () => void;
+  /** Whether this point shows the surface, and not something in front of it. */
+  isVisibleAt?: (point: ScreenPoint) => boolean;
+  /** Gives the keyboard back to the surface after a control of the toolbar took it. */
+  focus: () => void;
 }
 
 /** What a gesture in progress shows. Nothing here is saved until the gesture ends. */
@@ -67,6 +86,8 @@ interface Interaction {
   movingIds: ReadonlySet<string> | null;
   bindingTargetId: string | null;
   erasingIds: ReadonlySet<string> | null;
+  /** Lines through whatever the gesture is aligned with. */
+  guides: readonly AlignmentGuide[];
 }
 
 const IDLE: Interaction = {
@@ -76,12 +97,13 @@ const IDLE: Interaction = {
   movingIds: null,
   bindingTargetId: null,
   erasingIds: null,
+  guides: [],
 };
 const NO_IDS: ReadonlySet<string> = new Set();
 /** Distance from the pointer, in screen pixels, at which a stroke is still hit. */
 const HIT_TOLERANCE = 6;
-/** Size of a shape created with a click instead of a drag. */
-const CLICKED_SHAPE_SIZE = { width: 160, height: 80 };
+/** Distance, in screen pixels, at which elements snap to a guide. */
+const ALIGNMENT_TOLERANCE = 6;
 const NUDGE_BY_KEY: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -89,9 +111,32 @@ const NUDGE_BY_KEY: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
-function styleOf(element: DrawingElement): DrawingStyle {
-  const { stroke, fill, strokeWidth, dashed } = element;
-  return { stroke: stroke === 'none' ? 'ink' : stroke, fill, strokeWidth, dashed };
+/** Style of a selection: the colors of its first element and the font of the first one with text. */
+function styleOf(elements: readonly DrawingElement[]): DrawingStyle {
+  const { stroke, fill, strokeWidth, dashed } = elements[0]!;
+  const textHolder = elements.find(holdsText);
+  return {
+    stroke: stroke === 'none' ? 'ink' : stroke,
+    fill,
+    strokeWidth,
+    dashed,
+    font: textHolder ? fontOf(textHolder) : DEFAULT_STYLE.font,
+    fontSize: textHolder?.fontSize ?? DEFAULT_STYLE.fontSize,
+  };
+}
+
+const translateBounds = (bounds: Bounds, offset: Point): Bounds => ({
+  ...bounds,
+  x: bounds.x + offset.x,
+  y: bounds.y + offset.y,
+});
+
+/** Sides of the selection that a resize handle moves. */
+function anchorsMovedBy(handle: ResizeHandle): MovedAnchors {
+  return {
+    x: handle.includes('w') ? ['start'] : handle.includes('e') ? ['end'] : [],
+    y: handle.includes('n') ? ['start'] : handle.includes('s') ? ['end'] : [],
+  };
 }
 
 /**
@@ -128,13 +173,16 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
   // The toolbar shows the style of the selection, and only one surface has a selection at a time.
   const firstSelected = selectedElements[0];
   const hasSelection = firstSelected !== undefined;
+  const newText = editedText?.isNew ? editedText.element : null;
   useEffect(() => {
-    if (firstSelected) {
-      tools.claimSelection(surfaceId, styleOf(firstSelected));
+    // A text being typed for the first time is not selected yet, but it is what the toolbar styles.
+    const styledElements = newText ? [newText] : selectedElements;
+    if (styledElements.length > 0) {
+      tools.claimSelection(surfaceId, styleOf(styledElements), styledElements.some(holdsText));
     } else {
       tools.releaseSelection(surfaceId);
     }
-  }, [tools, surfaceId, firstSelected]);
+  }, [tools, surfaceId, selectedElements, newText]);
   useEffect(() => () => tools.releaseSelection(surfaceId), [tools, surfaceId]);
   useEffect(
     () =>
@@ -150,10 +198,17 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
   useEffect(
     () =>
       tools.onStyleApplied((change) => {
-        const { getElements, commit } = optionsRef.current;
+        const { getElements, commit, focus } = optionsRef.current;
         const restyledIds = new Set(selectedElementsRef.current.map(({ id }) => id));
+        // The text box shows its own copy of the element.
+        setEditedText(
+          (edited) => edited && { ...edited, element: restyleElement(edited.element, change) as EditableElement },
+        );
         if (restyledIds.size > 0) {
-          commit(getElements().map((element) => (restyledIds.has(element.id) ? restyleElements([element], change)[0]! : element)));
+          commit(getElements().map((element) => (restyledIds.has(element.id) ? restyleElement(element, change) : element)));
+          if (document.activeElement instanceof HTMLSelectElement) {
+            focus();
+          }
         }
       }),
     [tools],
@@ -196,30 +251,65 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     }
   }
 
+  /** What the elements of a gesture can align with. Holding Ctrl or Cmd turns the alignment off. */
+  function alignmentTargetsFor(event: ModifierKeys, movedIds: ReadonlySet<string>): Bounds[] {
+    if (event.ctrlKey || event.metaKey) {
+      return [];
+    }
+    const { getElements, toSurfacePoint } = optionsRef.current;
+    const visibleArea = boundsBetween(toSurfacePoint(0, 0), toSurfacePoint(window.innerWidth, window.innerHeight));
+    return alignmentTargets(getElements(), movedIds, visibleArea);
+  }
+
+  const alignmentTolerance = () => ALIGNMENT_TOLERANCE / optionsRef.current.getScale();
+
+  /** Brings a moved box to the closest alignment, with the guides that explain it. */
+  function alignMovedBounds(bounds: Bounds, targets: readonly Bounds[]) {
+    const offset = alignmentOffset(bounds, targets, alignmentTolerance());
+    return { offset, guides: alignmentGuides(translateBounds(bounds, offset), targets) };
+  }
+
   function startMove(event: React.PointerEvent, movedIds: ReadonlySet<string>, onClick: () => void) {
     const start = toPoint(event);
     const pressedAt = { clientX: event.clientX, clientY: event.clientY };
-    const hasFollowers = hasFollowingLines(optionsRef.current.getElements(), movedIds);
+    const elementsAtStart = optionsRef.current.getElements();
+    const hasFollowers = hasFollowingLines(elementsAtStart, movedIds);
+    const boundsAtStart = alignableBounds(elementsAtStart.filter(({ id }) => movedIds.has(id)));
     let isDragging = false;
-    const offsetAt = (moveEvent: PointerEvent): Point => {
+    let shownGuides = '';
+
+    const moveUntil = (moveEvent: PointerEvent): { offset: Point; guides: readonly AlignmentGuide[] } => {
       const point = toPoint(moveEvent);
-      return { x: point.x - start.x, y: point.y - start.y };
+      const offset = { x: point.x - start.x, y: point.y - start.y };
+      const isTakenByOwner = optionsRef.current.onMoveOver?.(moveEvent) ?? false;
+      if (!boundsAtStart || isTakenByOwner) {
+        return { offset, guides: [] };
+      }
+      const targets = alignmentTargetsFor(moveEvent, movedIds);
+      const alignment = alignMovedBounds(translateBounds(boundsAtStart, offset), targets);
+      return {
+        offset: { x: offset.x + alignment.offset.x, y: offset.y + alignment.offset.y },
+        guides: alignment.guides,
+      };
     };
+
     track(event.pointerId, {
       onMove: (moveEvent) => {
         if (!isDragging && !isDragBeyondThreshold(pressedAt, moveEvent)) {
           return;
         }
-        const offset = offsetAt(moveEvent);
+        const { offset, guides } = moveUntil(moveEvent);
         applyDragOffset(offset);
-        if (!isDragging || hasFollowers) {
+        // Moving needs no React render: only new guides, or lines that change shape, do.
+        const nextGuides = JSON.stringify(guides);
+        if (!isDragging || hasFollowers || nextGuides !== shownGuides) {
           const preview = hasFollowers
             ? moveElements(optionsRef.current.getElements(), movedIds, offset.x, offset.y)
             : null;
-          setInteraction({ ...IDLE, movingIds: movedIds, preview });
+          setInteraction({ ...IDLE, movingIds: movedIds, preview, guides });
         }
         isDragging = true;
-        optionsRef.current.onMoveOver?.(moveEvent);
+        shownGuides = nextGuides;
       },
       onEnd: (endEvent) => {
         if (!isDragging) {
@@ -227,7 +317,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
           return;
         }
         const { getElements, commit, onMoveDrop, onMoveEnd } = optionsRef.current;
-        const offset = offsetAt(endEvent);
+        const { offset } = moveUntil(endEvent);
         const movedElements = moveElements(getElements(), movedIds, offset.x, offset.y);
         const isTakenByOwner = onMoveDrop?.(endEvent, movedElements.filter(({ id }) => movedIds.has(id)));
         if (!isTakenByOwner) {
@@ -280,23 +370,79 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     startMove(event, movedIds, () => selectElements([target]));
   }
 
-  function startShape(event: React.PointerEvent, type: ShapeElement['type']) {
+  function startShape(event: React.PointerEvent, type: ShapeType) {
     const start = toPoint(event);
     const shape = createShape(type, start, start, tools.getState().style);
-    const shapeUntil = (moveEvent: PointerEvent): ShapeElement => {
+    const shapeUntil = (moveEvent: PointerEvent): { shape: ShapeElement; guides: AlignmentGuide[] } => {
       const point = toPoint(moveEvent);
-      return { ...shape, ...boundsBetween(start, moveEvent.shiftKey ? constrainToSquare(start, point) : point) };
+      if (moveEvent.shiftKey) {
+        return { shape: { ...shape, ...boundsBetween(start, constrainToSquare(start, point)) }, guides: [] };
+      }
+      const movedAnchors: MovedAnchors = {
+        x: [point.x < start.x ? 'start' : 'end'],
+        y: [point.y < start.y ? 'start' : 'end'],
+      };
+      const targets = alignmentTargetsFor(moveEvent, NO_IDS);
+      const offset = alignmentOffset(boundsBetween(start, point), targets, alignmentTolerance(), movedAnchors);
+      const bounds = boundsBetween(start, { x: point.x + offset.x, y: point.y + offset.y });
+      return { shape: { ...shape, ...bounds }, guides: alignmentGuides(bounds, targets, movedAnchors) };
     };
     track(event.pointerId, {
-      onMove: (moveEvent) => setInteraction({ ...IDLE, draft: shapeUntil(moveEvent) }),
+      onMove: (moveEvent) => {
+        const { shape: draft, guides } = shapeUntil(moveEvent);
+        setInteraction({ ...IDLE, draft, guides });
+      },
       onEnd: (endEvent) => {
         const isClick = !isDragBeyondThreshold(event, endEvent);
-        const { width, height } = CLICKED_SHAPE_SIZE;
-        const clickedShape = { ...shape, x: start.x - width / 2, y: start.y - height / 2, width, height };
         setInteraction(IDLE);
         tools.selectTool('select');
-        addElement(isClick ? clickedShape : shapeUntil(endEvent), true);
+        addElement(isClick ? shapeAround(shape, start) : shapeUntil(endEvent).shape, true);
       },
+    });
+  }
+
+  /** The shape in its usual size, centered on a point. */
+  function shapeAround(shape: ShapeElement, center: Point): ShapeElement {
+    const { width, height } = defaultSizeOf(shape.type);
+    return { ...shape, x: center.x - width / 2, y: center.y - height / 2, width, height };
+  }
+
+  /** Follows a figure dragged out of the library until it is released on the surface. */
+  function startFigureDrag(type: ShapeType, press: PointerPress) {
+    const { x, y } = toPoint(press);
+    const figure = createShape(type, { x, y }, { x, y }, tools.getState().style);
+    const figureAt = (moveEvent: PointerEvent): { figure: ShapeElement; guides: readonly AlignmentGuide[] } => {
+      const centered = shapeAround(figure, toPoint(moveEvent));
+      if (optionsRef.current.onMoveOver?.(moveEvent)) {
+        return { figure: centered, guides: [] };
+      }
+      const { offset, guides } = alignMovedBounds(elementBounds(centered), alignmentTargetsFor(moveEvent, NO_IDS));
+      return { figure: { ...centered, x: centered.x + offset.x, y: centered.y + offset.y }, guides };
+    };
+    const canDropAt = (moveEvent: PointerEvent) =>
+      isDragBeyondThreshold(press, moveEvent) && (optionsRef.current.isVisibleAt?.(moveEvent) ?? true);
+
+    track(press.pointerId, {
+      onMove: (moveEvent) => {
+        if (!canDropAt(moveEvent)) {
+          setInteraction(IDLE);
+          optionsRef.current.onMoveEnd?.();
+          return;
+        }
+        const { figure: draft, guides } = figureAt(moveEvent);
+        setInteraction({ ...IDLE, draft, guides });
+      },
+      onEnd: (endEvent) => {
+        if (canDropAt(endEvent)) {
+          const { figure: droppedFigure } = figureAt(endEvent);
+          tools.selectTool('select');
+          optionsRef.current.focus();
+          addElement(droppedFigure, true);
+        }
+        setInteraction(IDLE);
+        optionsRef.current.onMoveEnd?.();
+      },
+      onCancel: () => optionsRef.current.onMoveEnd?.(),
     });
   }
 
@@ -419,7 +565,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     const isEmpty = content.trim() === '';
     if (isNew) {
       if (!isEmpty && element.type === 'text') {
-        addElement({ ...element, text: content, ...measureTextBlock(content, element.fontSize) }, true);
+        addElement({ ...element, text: content, ...measureTextBlock(content, element) }, true);
       }
       return;
     }
@@ -428,7 +574,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
         return [current];
       }
       if (current.type === 'text') {
-        return isEmpty ? [] : [{ ...current, text: content, ...measureTextBlock(content, current.fontSize) }];
+        return isEmpty ? [] : [{ ...current, text: content, ...measureTextBlock(content, current) }];
       }
       return isShape(current) ? [growToFitLabel({ ...current, label: isEmpty ? '' : content })] : [current];
     };
@@ -444,13 +590,13 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     }
     lastPressedAtRef.current = toPoint(event);
     const { tool } = tools.getState();
+    if (isShapeType(tool)) {
+      startShape(event, tool);
+      return;
+    }
     switch (tool) {
       case 'select':
         return startSelection(event);
-      case 'rectangle':
-      case 'diamond':
-      case 'ellipse':
-        return startShape(event, tool);
       case 'arrow':
       case 'line':
         return startLine(event, tool);
@@ -476,25 +622,39 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
 
   function startResize(event: React.PointerEvent, handle: ResizeHandle) {
     const resizedElements = selectedElementsRef.current;
+    const resizedIds = new Set(resizedElements.map(({ id }) => id));
     const bounds = combinedBounds(resizedElements);
     if (!bounds) {
       return;
     }
-    const elementsWhenAt = (moveEvent: PointerEvent) => {
+    const movedAnchors = anchorsMovedBy(handle);
+    const resizeUntil = (moveEvent: PointerEvent) => {
+      const pointer = toPoint(moveEvent);
       const shouldKeepProportions = moveEvent.shiftKey || keepsProportions(resizedElements);
-      const nextBounds = resizeBounds(bounds, handle, toPoint(moveEvent), shouldKeepProportions);
-      const resizedById = new Map(
-        resizeElements(resizedElements, bounds, nextBounds).map((element) => [element.id, element]),
-      );
-      return updateAttachedLines(
-        optionsRef.current.getElements().map((element) => resizedById.get(element.id) ?? element),
-      );
+      const freeBounds = resizeBounds(bounds, handle, pointer, shouldKeepProportions);
+      // Aligning one side would break the proportions.
+      const targets = shouldKeepProportions ? [] : alignmentTargetsFor(moveEvent, resizedIds);
+      const offset = alignmentOffset(freeBounds, targets, alignmentTolerance(), movedAnchors);
+      const alignedPointer = { x: pointer.x + offset.x, y: pointer.y + offset.y };
+      const nextBounds = resizeBounds(bounds, handle, alignedPointer, shouldKeepProportions);
+      const resized = resizeElements(resizedElements, bounds, nextBounds);
+      const resizedById = new Map(resized.map((element) => [element.id, element]));
+      return {
+        elements: updateAttachedLines(
+          optionsRef.current.getElements().map((element) => resizedById.get(element.id) ?? element),
+        ),
+        // A label can keep the shape taller than asked, so the guides come from the final size.
+        guides: alignmentGuides(combinedBounds(resized) ?? nextBounds, targets, movedAnchors),
+      };
     };
     track(event.pointerId, {
-      onMove: (moveEvent) => setInteraction({ ...IDLE, preview: elementsWhenAt(moveEvent) }),
+      onMove: (moveEvent) => {
+        const { elements: preview, guides } = resizeUntil(moveEvent);
+        setInteraction({ ...IDLE, preview, guides });
+      },
       onEnd: (endEvent) => {
         if (isDragBeyondThreshold(event, endEvent)) {
-          optionsRef.current.commit(elementsWhenAt(endEvent));
+          optionsRef.current.commit(resizeUntil(endEvent).elements);
         }
         setInteraction(IDLE);
       },
@@ -628,6 +788,7 @@ export function useDrawingSurface(options: DrawingSurfaceOptions) {
     handleDoubleClick,
     handleKeyDown,
     startResize,
+    startFigureDrag,
     startLineEndMove,
     finishTextEditing,
     /** Whether something is under this point, to show the right cursor. */

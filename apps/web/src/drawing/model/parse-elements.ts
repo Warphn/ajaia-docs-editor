@@ -1,7 +1,8 @@
-import { DRAWING_COLORS, isLine, type DrawingElement } from './types';
+import { DRAWING_COLORS, DRAWING_FONTS, isLine, SHAPE_TYPES, type DrawingElement } from './types';
 
-const ELEMENT_TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'pencil', 'text', 'image']);
+const ELEMENT_TYPES = new Set<string>([...SHAPE_TYPES, 'arrow', 'line', 'pencil', 'text', 'image']);
 const PAINT_COLORS = new Set<unknown>([...DRAWING_COLORS, 'none']);
+const FONTS = new Set<unknown>([...DRAWING_FONTS, undefined]);
 const NUMERIC_FIELDS = ['x', 'y', 'width', 'height', 'angle', 'strokeWidth', 'seed'] as const;
 
 export function isDrawingElement(value: unknown): value is DrawingElement {
@@ -25,7 +26,7 @@ export function isDrawingElement(value: unknown): value is DrawingElement {
     return typeof element.source === 'string' && element.source.startsWith('data:image/');
   }
   const text = element.type === 'text' ? element.text : element.label;
-  return typeof text === 'string' && Number.isFinite(element.fontSize);
+  return typeof text === 'string' && Number.isFinite(element.fontSize) && FONTS.has(element.font);
 }
 
 /**

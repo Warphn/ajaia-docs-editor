@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { fontFamilyOf, LINE_HEIGHT_RATIO } from './model/fonts';
 import { themeColor } from './model/palette';
-import { DRAWING_FONT_FAMILY, labelMaxWidth, LINE_HEIGHT_RATIO, MAX_TEXT_LENGTH, measureTextBlock, wrapText } from './model/text-layout';
+import { labelArea, MAX_TEXT_LENGTH, measureTextBlock, wrapText } from './model/text-layout';
 import type { ShapeElement, TextElement } from './model/types';
 
 /** Room for the caret and for the character being typed. */
@@ -56,14 +57,14 @@ export function DrawingTextEditor({ element, onFinish }: DrawingTextEditorProps)
   }, []);
 
   const lineHeight = element.fontSize * LINE_HEIGHT_RATIO;
-  const labelWidth = isLabel ? labelMaxWidth(element) : 0;
-  const labelHeight = isLabel ? wrapText(content, labelWidth, element.fontSize).length * lineHeight : 0;
-  const textSize = measureTextBlock(content, element.fontSize);
-  const box = isLabel
+  const area = isLabel ? labelArea(element) : null;
+  const labelHeight = area ? wrapText(content, area.width, element).length * lineHeight : 0;
+  const textSize = measureTextBlock(content, element);
+  const box = area
     ? {
-        left: element.x + (element.width - labelWidth) / 2,
-        top: element.y + (element.height - labelHeight) / 2,
-        width: labelWidth,
+        left: element.x + area.x,
+        top: element.y + area.y + (area.height - labelHeight) / 2,
+        width: area.width,
         height: labelHeight,
       }
     : { left: element.x, top: element.y, width: textSize.width + CARET_SPACE, height: textSize.height };
@@ -91,7 +92,7 @@ export function DrawingTextEditor({ element, onFinish }: DrawingTextEditorProps)
       className="drawing-text-editor"
       style={{
         ...box,
-        fontFamily: DRAWING_FONT_FAMILY,
+        fontFamily: fontFamilyOf(element),
         fontSize: element.fontSize,
         lineHeight: LINE_HEIGHT_RATIO,
         textAlign: isLabel ? 'center' : 'left',

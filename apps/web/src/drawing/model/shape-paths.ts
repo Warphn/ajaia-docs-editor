@@ -1,7 +1,8 @@
 import { getStroke } from 'perfect-freehand';
 import rough from 'roughjs';
 import type { Options } from 'roughjs/bin/core';
-import { isLine, type DrawingElement, type LineElement, type LinePoint, type PencilElement } from './types';
+import { ellipsePath, FIGURES, roundedBoxPath } from './figures';
+import { isLine, type DrawingElement, type LineElement, type LinePoint, type PencilElement, type ShapeElement } from './types';
 
 /** One SVG path, relative to the element's top-left corner. */
 export interface ShapePath {
@@ -11,7 +12,6 @@ export interface ShapePath {
 }
 
 const generator = rough.generator();
-const CORNER_RADIUS = 14;
 const ARROWHEAD_LENGTH = 16;
 const ARROWHEAD_ANGLE = Math.PI / 7;
 const PENCIL_SIZE_RATIO = 3.2;
@@ -31,42 +31,37 @@ function roughOptions(element: DrawingElement): Options {
   };
 }
 
-function roundedRectanglePath(width: number, height: number): string {
-  const radius = Math.min(CORNER_RADIUS, width / 4, height / 4);
-  return (
-    `M ${radius} 0 L ${width - radius} 0 Q ${width} 0 ${width} ${radius} ` +
-    `L ${width} ${height - radius} Q ${width} ${height} ${width - radius} ${height} ` +
-    `L ${radius} ${height} Q 0 ${height} 0 ${height - radius} L 0 ${radius} Q 0 0 ${radius} 0 Z`
-  );
-}
-
 function diamondPath(width: number, height: number): string {
   return `M ${width / 2} 0 L ${width} ${height / 2} L ${width / 2} ${height} L 0 ${height / 2} Z`;
 }
 
-function ellipsePath(width: number, height: number): string {
-  const radii = `${width / 2} ${height / 2}`;
-  return `M 0 ${height / 2} A ${radii} 0 1 1 ${width} ${height / 2} A ${radii} 0 1 1 0 ${height / 2} Z`;
+function outlinePath({ type, width, height }: ShapeElement): string {
+  switch (type) {
+    case 'rectangle':
+      return roundedBoxPath({ x: 0, y: 0, width, height });
+    case 'diamond':
+      return diamondPath(width, height);
+    case 'ellipse':
+      return ellipsePath({ x: 0, y: 0, width, height });
+    default:
+      return FIGURES[type].outline(width, height);
+  }
 }
 
-function outlinePath(element: DrawingElement): string {
-  if (element.type === 'diamond') {
-    return diamondPath(element.width, element.height);
-  }
-  if (element.type === 'ellipse') {
-    return ellipsePath(element.width, element.height);
-  }
-  return roundedRectanglePath(element.width, element.height);
-}
-
-function shapeOutline(element: DrawingElement): ShapePath[] {
+function shapeOutline(element: ShapeElement): ShapePath[] {
   const options = roughOptions(element);
-  const { width, height } = element;
-  const drawable =
-    element.type === 'ellipse'
+  const { type, width, height } = element;
+  const isBasicShape = type === 'rectangle' || type === 'diamond' || type === 'ellipse';
+  const details = isBasicShape ? [] : (FIGURES[type].details?.(width, height) ?? []);
+  const drawables = [
+    type === 'ellipse'
       ? generator.ellipse(width / 2, height / 2, width, height, options)
-      : generator.path(outlinePath(element), options);
-  const strokes = generator.toPaths(drawable).map((path): ShapePath => ({ d: path.d, paint: 'stroke' }));
+      : generator.path(outlinePath(element), options),
+    ...details.map((detail) => generator.path(detail, options)),
+  ];
+  const strokes = drawables
+    .flatMap((drawable) => generator.toPaths(drawable))
+    .map((path): ShapePath => ({ d: path.d, paint: 'stroke' }));
   return element.fill === 'none' ? strokes : [{ d: outlinePath(element), paint: 'fill' }, ...strokes];
 }
 

@@ -72,11 +72,13 @@ it('keeps line points untouched when moving, so the stroke is not computed again
 });
 
 describe('wrapText', () => {
+  const format = { fontSize: 20 };
+
   it('breaks between words and keeps the line breaks the author typed', () => {
-    expect(wrapText('one two three\nfour', measureTextWidth('one two', 20), 20)).toEqual(['one two', 'three', 'four']);
+    expect(wrapText('one two three\nfour', measureTextWidth('one two', format), format)).toEqual(['one two', 'three', 'four']);
   });
 
   it('splits a word longer than the line', () => {
-    expect(wrapText('abcdef', measureTextWidth('abc', 20), 20)).toEqual(['abc', 'def']);
+    expect(wrapText('abcdef', measureTextWidth('abc', format), format)).toEqual(['abc', 'def']);
   });
 });

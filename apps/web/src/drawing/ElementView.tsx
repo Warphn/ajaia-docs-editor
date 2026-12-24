@@ -1,8 +1,9 @@
 import { memo } from 'react';
 import { useDrawingFont } from './drawing-font';
+import { fontFamilyOf, fontOf } from './model/fonts';
 import { themeColor } from './model/palette';
 import { cachedShapePaths, dashPattern, type ShapePath } from './model/shape-paths';
-import { DRAWING_FONT_FAMILY, placeText } from './model/text-layout';
+import { placeText } from './model/text-layout';
 import { isShape, type DrawingElement, type ShapeElement, type TextElement } from './model/types';
 
 interface ElementViewProps {
@@ -34,11 +35,11 @@ function PathView({ path, element }: { path: ShapePath; element: DrawingElement 
 }
 
 function TextView({ element }: { element: ShapeElement | TextElement }) {
-  useDrawingFont();
+  useDrawingFont(fontOf(element));
   const { lines, anchor, x, firstBaseline, lineHeight } = placeText(element);
   return (
     <text
-      fontFamily={DRAWING_FONT_FAMILY}
+      fontFamily={fontFamilyOf(element)}
       fontSize={element.fontSize}
       textAnchor={anchor}
       fill={themeColor(element.stroke === 'none' ? 'ink' : element.stroke, 'stroke')}

@@ -14,6 +14,10 @@ const coordinateSchema = z.number().min(-MAX_COORDINATE).max(MAX_COORDINATE);
 const sizeSchema = z.number().min(0).max(MAX_COORDINATE);
 const paintColorSchema = z.enum(['ink', 'red', 'orange', 'yellow', 'green', 'blue', 'none']);
 const fontSizeSchema = z.number().min(1).max(1_000);
+const fontSchema = z
+  .enum(['hand', 'plex', 'arial', 'times', 'georgia', 'roboto', 'courier'])
+  .optional()
+  .describe('Missing in drawings made before fonts could be chosen: those are handwritten');
 const elementIdSchema = z.string().min(1).max(100);
 
 const baseFields = {
@@ -32,8 +36,32 @@ const baseFields = {
 
 const shapeSchema = z.strictObject({
   ...baseFields,
-  type: z.enum(['rectangle', 'diamond', 'ellipse']),
+  type: z
+    .enum([
+      'rectangle',
+      'diamond',
+      'ellipse',
+      // Figures of the library.
+      'person',
+      'browser',
+      'phone',
+      'terminal',
+      'server',
+      'service',
+      'component',
+      'container',
+      'database',
+      'queue',
+      'bucket',
+      'cloud',
+      'document',
+      'folder',
+      'message',
+      'lock',
+    ])
+    .describe('Basic shape or figure of the library'),
   label: z.string().max(MAX_TEXT_LENGTH),
+  font: fontSchema,
   fontSize: fontSizeSchema,
 });
 
@@ -59,6 +87,7 @@ const textSchema = z.strictObject({
   ...baseFields,
   type: z.literal('text'),
   text: z.string().max(MAX_TEXT_LENGTH),
+  font: fontSchema,
   fontSize: fontSizeSchema,
 });
 

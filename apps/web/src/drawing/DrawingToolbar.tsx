@@ -12,11 +12,21 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Divider, ToolbarButton } from '../components/ToolbarButton';
-import { DRAWING_TOOLS, TOOL_SHORTCUTS, useDrawingToolsState, type DrawingTool, type DrawingTools } from './drawing-tools';
+import { whenDrawingFontIsReady } from './drawing-font';
+import {
+  DRAWING_TOOLS,
+  TOOL_SHORTCUTS,
+  useDrawingToolsState,
+  type BasicDrawingTool,
+  type DrawingTool,
+  type DrawingTools,
+} from './drawing-tools';
+import { FigureLibrary } from './FigureLibrary';
+import { FONTS } from './model/fonts';
 import { COLOR_LABELS, themeColor } from './model/palette';
-import { DRAWING_COLORS, type DrawingStyle, type PaintColor } from './model/types';
+import { DRAWING_COLORS, DRAWING_FONTS, isShapeType, type DrawingFont, type DrawingStyle, type PaintColor } from './model/types';
 
-const TOOL_BUTTONS: Record<DrawingTool, { icon: LucideIcon; label: string }> = {
+const TOOL_BUTTONS: Record<BasicDrawingTool, { icon: LucideIcon; label: string }> = {
   select: { icon: MousePointer2, label: 'Select' },
   hand: { icon: Hand, label: 'Move around' },
   rectangle: { icon: Square, label: 'Rectangle' },
@@ -29,6 +39,7 @@ const TOOL_BUTTONS: Record<DrawingTool, { icon: LucideIcon; label: string }> = {
   eraser: { icon: Eraser, label: 'Eraser' },
 };
 const TOOLS_WITHOUT_STYLE: ReadonlySet<DrawingTool> = new Set(['select', 'hand', 'eraser']);
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 36, 48, 64];
 const STROKE_WIDTHS = [
   { width: 1, label: 'Thin' },
   { width: 2, label: 'Medium' },
@@ -49,14 +60,24 @@ export function DrawingToolButtons({ tools }: { tools: DrawingTools }) {
           onClick={() => tools.selectTool(tool)}
         />
       ))}
+      <FigureLibrary tools={tools} />
     </div>
   );
 }
 
+export interface ActiveDrawingStyle {
+  style: DrawingStyle;
+  /** Whether to offer the font: a line or a freehand stroke has none. */
+  holdsText: boolean;
+}
+
 /** Style to show in the toolbar, or null while the user is writing. */
-export function useActiveDrawingStyle(tools: DrawingTools): DrawingStyle | null {
-  const { tool, style, selectionStyle } = useDrawingToolsState(tools);
-  return selectionStyle ?? (TOOLS_WITHOUT_STYLE.has(tool) ? null : style);
+export function useActiveDrawingStyle(tools: DrawingTools): ActiveDrawingStyle | null {
+  const { tool, style, selectionStyle, doesSelectionHoldText } = useDrawingToolsState(tools);
+  if (selectionStyle) {
+    return { style: selectionStyle, holdsText: doesSelectionHoldText };
+  }
+  return TOOLS_WITHOUT_STYLE.has(tool) ? null : { style, holdsText: tool === 'text' || isShapeType(tool) };
 }
 
 function ColorButton({ color, role, isActive, onClick }: {
@@ -89,10 +110,60 @@ function ColorButton({ color, role, isActive, onClick }: {
   );
 }
 
-/** Colors and stroke of the next element or of the selection. Takes the place of the text formatting. */
-export function DrawingStyleControls({ tools, style }: { tools: DrawingTools; style: DrawingStyle }) {
+const SELECT_CLASSES =
+  'h-8 rounded-md border border-transparent bg-transparent px-1 text-sm hover:border-line focus:border-primary';
+
+/** Font and size of texts and labels. */
+function TextStyleControls({ tools, style }: { tools: DrawingTools; style: DrawingStyle }) {
+  // A text resized with the mouse can have any size.
+  const sizes = [...new Set([...FONT_SIZES, style.fontSize])].sort((first, second) => first - second);
+
+  async function applyFont(font: DrawingFont) {
+    // Measuring with a font that has not arrived would store the wrong size.
+    await whenDrawingFontIsReady(font);
+    tools.applyStyle({ font });
+  }
+
+  return (
+    <>
+      <select
+        aria-label="Drawing font"
+        title="Font"
+        value={style.font}
+        onChange={(event) => void applyFont(event.target.value as DrawingFont)}
+        className={`${SELECT_CLASSES} w-32`}
+        style={{ fontFamily: FONTS[style.font].family }}
+      >
+        {DRAWING_FONTS.map((font) => (
+          <option key={font} value={font} style={{ fontFamily: FONTS[font].family }}>
+            {FONTS[font].label}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Drawing font size"
+        title="Font size"
+        value={style.fontSize}
+        onChange={(event) => tools.applyStyle({ fontSize: Number(event.target.value) })}
+        className={SELECT_CLASSES}
+      >
+        {sizes.map((size) => (
+          <option key={size} value={size}>
+            {Math.round(size)}
+          </option>
+        ))}
+      </select>
+      <Divider />
+    </>
+  );
+}
+
+/** Font, colors and stroke of the next element or of the selection. Takes the place of the text formatting. */
+export function DrawingStyleControls({ tools, active }: { tools: DrawingTools; active: ActiveDrawingStyle }) {
+  const { style, holdsText } = active;
   return (
     <div role="group" aria-label="Drawing style" className="flex flex-wrap items-center gap-0.5">
+      {holdsText && <TextStyleControls tools={tools} style={style} />}
       <span className="px-1 text-xs text-ink-faint">Line</span>
       {DRAWING_COLORS.map((color) => (
         <ColorButton

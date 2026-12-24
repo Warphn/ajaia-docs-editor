@@ -5,7 +5,6 @@
  */
 import { canHoldArrows } from '../model/arrow-binding';
 import { boundsFromPoints } from '../model/geometry';
-import { DEFAULT_LABEL_FONT_SIZE } from '../model/create-element';
 import { DEFAULT_FONT_SIZE, MAX_TEXT_LENGTH, measureTextBlock } from '../model/text-layout';
 import { clampFontSize, growToFitLabel, withAbsolutePoints } from '../model/transform';
 import {
@@ -114,18 +113,21 @@ function growWithinLimits(shape: ShapeElement): ShapeElement {
   return { ...grown, height: toSize(grown.height) };
 }
 
+/** Labels were drawn at this size when the first drawings were converted. */
+const LABEL_FONT_SIZE = 18;
+
 function convertShape(source: Source, type: ShapeElement['type'], label = ''): ShapeElement {
   return growWithinLimits({
     ...convertBase(source),
     type,
     label: label.slice(0, MAX_TEXT_LENGTH),
-    fontSize: DEFAULT_LABEL_FONT_SIZE,
+    fontSize: LABEL_FONT_SIZE,
   });
 }
 
 function buildText(source: Source, content: string, fontSize: number): TextElement {
   const text = content.slice(0, MAX_TEXT_LENGTH);
-  const size = measureTextBlock(text, fontSize);
+  const size = measureTextBlock(text, { fontSize });
   return {
     ...convertBase(source),
     type: 'text',

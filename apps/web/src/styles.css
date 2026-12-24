@@ -22,6 +22,7 @@
   --color-warning-soft: #fdf3e2;
   --color-danger: #b42318;
   --color-danger-soft: #fdecea;
+  --color-guide: #d6249f;
   /* Text on filled primary/danger buttons. */
   --color-on-accent: #ffffff;
   --color-code-background: #1b2230;
@@ -68,6 +69,7 @@
     --color-warning-soft: #2e2414;
     --color-danger: #ff8a80;
     --color-danger-soft: #3a1d1d;
+    --color-guide: #ff6ac1;
     --color-on-accent: #0d1220;
     --color-code-background: #0b0e14;
     --color-code-text: #e6eaf2;
@@ -289,7 +291,7 @@
   cursor: grab;
 }
 
-.canvas-surface:is([data-tool="rectangle"], [data-tool="diamond"], [data-tool="ellipse"], [data-tool="arrow"], [data-tool="line"], [data-tool="pencil"], [data-tool="eraser"]) {
+.canvas-surface:not([data-tool="select"], [data-tool="hand"], [data-tool="text"]) {
   cursor: crosshair;
 }
 
@@ -312,6 +314,11 @@
 .drawing-outline {
   fill: none;
   stroke: var(--color-primary);
+}
+
+/* A color of its own, so a guide is not taken for a selection. */
+.drawing-guide {
+  stroke: var(--color-guide);
 }
 
 .drawing-marquee {
