@@ -65,16 +65,13 @@ export function BlueprintBoard({ children }: { children: ReactNode }) {
   surfaceRef.current = surface;
   useEffect(() => tools.onFigureDragStarted((figure, press) => surfaceRef.current.startFigureDrag(figure, press)), [tools]);
 
-  // The sketch ends up selected: dragging any part of it takes the whole to the page.
+  // The sketch starts selected: dragging any part of it, even while it is being drawn, takes the whole to the page.
+  useEffect(() => surfaceRef.current.selectElements(HERO_SKETCH), []);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setIsTracing(false);
-      if (getElements() === HERO_SKETCH) {
-        surfaceRef.current.selectElements(HERO_SKETCH);
-      }
-    }, prefersStillness ? 0 : TRACING_MILLISECONDS);
+    const timer = window.setTimeout(() => setIsTracing(false), TRACING_MILLISECONDS);
     return () => window.clearTimeout(timer);
-  }, [getElements, prefersStillness]);
+  }, []);
 
   function restart() {
     startOver();
@@ -133,7 +130,7 @@ export function BlueprintBoard({ children }: { children: ReactNode }) {
         <ElementsLayer surface={surface} elements={board.elements} shows={isOnPage} />
       </div>
       <div className={activePalette}>
-        <InteractionLayer surface={surface} elements={board.elements} scale={1} />
+        {!isTracing && <InteractionLayer surface={surface} elements={board.elements} scale={1} />}
         {editedText && (
           <DrawingTextEditor key={editedText.element.id} element={editedText.element} onFinish={surface.finishTextEditing} />
         )}
